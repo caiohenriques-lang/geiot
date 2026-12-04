@@ -29,9 +29,15 @@ const formatYmd = (ymd) => (ymd ? dayFormat.format(new Date(ymd + 'T00:00:00Z'))
 
 const VERSIONS = [
   {
-    version: 'v0.3.0',
+    version: 'v0.3.1',
     date: '04/12/2026',
     isLatest: true,
+    tag: 'Data de encerramento das ocorrências',
+    changes: ['Data de encerramento na lista e no PDF, com ordenação pelo cabeçalho.']
+  },
+  {
+    version: 'v0.3.0',
+    date: '04/12/2026',
     tag: 'Relatórios em PDF e ficha de ocorrência',
     changes: ['Lista e modal no padrão visual GEAPI FE, com exportação em PDF dos resultados filtrados e da ocorrência.']
   },
@@ -209,13 +215,14 @@ function fillTable(id, rows) {
 
 const occurrenceColumns = [
   ['oid', 'OID', 18], ['numero', '#', 0], ['data', 'Data de criação', 8],
+  ['encerramento', 'Data de encerramento', 9],
   ['tipo', 'Tipo', 2], ['subtipo', 'Subtipo', 3], ['endereco', 'Endereço', 4],
   ['status', 'Status', 1], ['area', 'Área de atuação', 5],
   ['motivo', 'Motivo de fechamento', 15], ['acionador', 'Usuário acionador', 11]
 ];
 
 function occurrenceValue(key, value) {
-  return key === 'data' && value && Number.isFinite(Date.parse(value)) ? formatDate(value) : value;
+  return (key === 'data' || key === 'encerramento') && value && Number.isFinite(Date.parse(value)) ? formatDate(value) : value;
 }
 
 function fillOccurrenceRows(rows) {
@@ -273,7 +280,7 @@ function renderOccurrenceFields(fields) {
       const item = document.createElement('div');
       const term = document.createElement('dt');
       const description = document.createElement('dd');
-      term.textContent = index === 18 ? 'OID' : columns[index];
+      term.textContent = index === 18 ? 'OID' : index === 9 ? 'Data de encerramento' : columns[index];
       description.textContent = values.get(index) || '—';
       item.append(term, description);
       list.append(item);

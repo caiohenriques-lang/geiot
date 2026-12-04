@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#26282b">
   <title>Portal GEIOT | BHTRANS</title>
-  <link rel="icon" href="/favicon.ico?v=0.3.0" sizes="16x16 32x32 48x48 64x64">
+  <link rel="icon" href="/favicon.ico?v=0.3.1" sizes="16x16 32x32 48x48 64x64">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/geiot-app-192.png">
   <link rel="stylesheet" href="/portal.css">
@@ -123,7 +123,7 @@
                       </svg>
                     </button>
                     <div id="period-info-popover" class="info-popover" role="tooltip" hidden>
-                      Com duas datas: intervalo inclusivo. Com uma data: consulta o dia inteiro. Com ambas vazias: todo o período.
+                      Filtra pela data em que a ocorrência foi criada no SGO. Com duas datas: intervalo inclusivo. Com uma data: consulta o dia inteiro. Com ambas vazias: todo o período.
                     </div>
                   </div>
                 </div>
@@ -237,6 +237,7 @@
                 <th scope="col" aria-sort="none"><button type="button" class="sort-btn" data-sort="oid"><span>OID</span><span class="sort-icon" aria-hidden="true"></span></button></th>
                 <th scope="col" aria-sort="none"><button type="button" class="sort-btn" data-sort="numero"><span>#</span><span class="sort-icon" aria-hidden="true"></span></button></th>
                 <th scope="col" aria-sort="descending"><button type="button" class="sort-btn is-active" data-sort="data"><span>Data de criação</span><span class="sort-icon" aria-hidden="true"></span></button></th>
+                <th scope="col" aria-sort="none"><button type="button" class="sort-btn" data-sort="encerramento"><span>Data de encerramento</span><span class="sort-icon" aria-hidden="true"></span></button></th>
                 <th scope="col" aria-sort="none"><button type="button" class="sort-btn" data-sort="tipo"><span>Tipo</span><span class="sort-icon" aria-hidden="true"></span></button></th>
                 <th scope="col" aria-sort="none"><button type="button" class="sort-btn" data-sort="subtipo"><span>Subtipo</span><span class="sort-icon" aria-hidden="true"></span></button></th>
                 <th scope="col" aria-sort="none"><button type="button" class="sort-btn" data-sort="endereco"><span>Endereço</span><span class="sort-icon" aria-hidden="true"></span></button></th>
@@ -344,7 +345,7 @@
               <circle cx="6" cy="18" r="3"></circle>
               <path d="M18 9a9 9 0 0 1-9 9"></path>
             </svg>
-            <span id="app-version" class="mono-bold">v0.3.0</span>
+            <span id="app-version" class="mono-bold">v0.3.1</span>
             <span class="status-dot" title="Versão mais recente instalada"></span>
           </button>
 

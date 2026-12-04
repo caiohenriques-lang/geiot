@@ -1044,16 +1044,17 @@ th {
   font-variant-numeric: tabular-nums;
 }
 
-#recent th:nth-child(1) { width: 8%; }
-#recent th:nth-child(2) { width: 5%; }
-#recent th:nth-child(3) { width: 11%; }
+#recent th:nth-child(1) { width: 7%; }
+#recent th:nth-child(2) { width: 4%; }
+#recent th:nth-child(3) { width: 10%; }
 #recent th:nth-child(4) { width: 10%; }
-#recent th:nth-child(5) { width: 11%; }
-#recent th:nth-child(6) { width: 14%; }
-#recent th:nth-child(7) { width: 8%; }
-#recent th:nth-child(8) { width: 7%; }
-#recent th:nth-child(9) { width: 14%; }
-#recent th:nth-child(10) { width: 12%; }
+#recent th:nth-child(5) { width: 8%; }
+#recent th:nth-child(6) { width: 10%; }
+#recent th:nth-child(7) { width: 13%; }
+#recent th:nth-child(8) { width: 8%; }
+#recent th:nth-child(9) { width: 6%; }
+#recent th:nth-child(10) { width: 13%; }
+#recent th:nth-child(11) { width: 11%; }
 
 #recent tbody tr { cursor: pointer; }
 #recent tbody tr:hover td,
@@ -1204,7 +1205,7 @@ th {
     gap: .15rem;
   }
   #recent td::before { content: attr(data-label); color: #475569; font-size: .65rem; font-weight: 650; }
-  #recent td:nth-child(6), #recent td:nth-child(9) { grid-column: 1 / -1; }
+  #recent td:nth-child(7), #recent td:nth-child(10) { grid-column: 1 / -1; }
 }
 
 .pagination {

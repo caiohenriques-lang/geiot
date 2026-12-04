@@ -3,9 +3,9 @@ import { readFileSync } from 'node:fs';
 
 const packageVersion = (() => {
   try {
-    return JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version || '0.3.0';
+    return JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version || '0.3.1';
   } catch {
-    return '0.3.0';
+    return '0.3.1';
   }
 })();
 
@@ -48,7 +48,7 @@ function addDaysYmd(ymd, days) {
 }
 
 const SORT_COLUMNS = new Set([
-  'oid', 'numero', 'data', 'tipo', 'subtipo', 'endereco', 'status', 'area', 'motivo', 'criador', 'acionador'
+  'oid', 'numero', 'data', 'encerramento', 'tipo', 'subtipo', 'endereco', 'status', 'area', 'motivo', 'criador', 'acionador'
 ]);
 const SORT_DIRECTIONS = new Set(['asc', 'desc']);
 const ptCollatorBase = new Intl.Collator('pt-BR', { sensitivity: 'base' });
@@ -245,7 +245,7 @@ function seedDevPreviewData() {
       null,
       null,
       dt,
-      null,
+      c.status === 'Finalizado' ? new Date(Date.parse(dt) + 3600000).toISOString() : null,
       criadores[i % criadores.length],
       acionadores[i % acionadores.length],
       null,
@@ -342,6 +342,7 @@ function getRowSortValue(row, ordem) {
     case 'oid': return row.oid;
     case 'numero': return row.numero;
     case 'data': return row.data;
+    case 'encerramento': return row.encerramento;
     case 'tipo': return row.tipoRaw;
     case 'subtipo': return row.subtipoRaw;
     case 'endereco': return row.endereco;
@@ -364,7 +365,7 @@ function compareOcorrencias(a, b, ordem, direcao) {
 
   const dir = direcao === 'asc' ? 1 : -1;
 
-  if (ordem === 'data') {
+  if (ordem === 'data' || ordem === 'encerramento') {
     const tsA = Date.parse(strA);
     const tsB = Date.parse(strB);
     const validA = Number.isFinite(tsA);
@@ -450,6 +451,7 @@ function memoryDatabase(acao, entrada = {}) {
         oid: item.oid,
         numero: item.dados[0],
         data: item.dados[8],
+        encerramento: item.dados[9],
         dataTs: item.dados[8] ? Date.parse(item.dados[8]) : NaN,
         statusRaw: item.dados[1],
         tipoRaw: item.dados[2],
@@ -504,8 +506,11 @@ function memoryDatabase(acao, entrada = {}) {
       if (entrada.motivo && row.motivoVal !== entrada.motivo) return false;
       if (!termos.length) return true;
       const dataLocal = Number.isFinite(row.dataTs) ? searchDateFormat.format(row.dataTs) : '';
+      const encerramentoTs = Date.parse(row.encerramento);
+      const encerramentoLocal = Number.isFinite(encerramentoTs) ? searchDateFormat.format(encerramentoTs) : '';
       const texto = normalizeSearch([
-        row.oid, row.numero, row.data, dataLocal, row.tipoRaw, row.subtipoRaw,
+        row.oid, row.numero, row.data, dataLocal, row.encerramento, encerramentoLocal,
+        row.tipoRaw, row.subtipoRaw,
         row.endereco, row.statusRaw, row.areaRaw, row.motivoRaw, row.acionador
       ].join(' '));
       return termos.every((termo) => texto.includes(termo));
@@ -526,6 +531,7 @@ function memoryDatabase(acao, entrada = {}) {
       oid: item.oid,
       numero: item.numero,
       data: item.data,
+      encerramento: item.encerramento,
       tipo: item.tipoRaw,
       subtipo: item.subtipoRaw,
       endereco: item.endereco,
@@ -846,6 +852,12 @@ export default async function handler(req, res) {
         throw Object.assign(
           new Error('A migração supabase/005_busca_endereco.sql está pendente no Supabase conectado.'),
           { status: 502, code: 'MIGRACAO_005' }
+        );
+      }
+      if (hasSupabaseConfig() && data.suportaEncerramento !== true) {
+        throw Object.assign(
+          new Error('A migração supabase/007_data_encerramento.sql está pendente no Supabase conectado.'),
+          { status: 502, code: 'MIGRACAO_007' }
         );
       }
       return res.json({ ...data, versao: packageVersion });
