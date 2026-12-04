@@ -28,9 +28,15 @@ const formatYmd = (ymd) => (ymd ? dayFormat.format(new Date(ymd + 'T00:00:00Z'))
 
 const VERSIONS = [
   {
-    version: 'v0.2.5',
+    version: 'v0.2.6',
     date: '04/12/2026',
     isLatest: true,
+    tag: 'Tabela mais compacta',
+    changes: ['Motivo de fechamento e Usuário acionador em até duas linhas, com ajuste de tipografia e cores.']
+  },
+  {
+    version: 'v0.2.5',
+    date: '04/12/2026',
     tag: 'Tabela sem quebras de linha',
     changes: ['Cabeçalhos e valores em uma linha, com rolagem horizontal quando necessário.']
   },
@@ -163,12 +169,20 @@ function notice(id, message = '', error = false) {
   target.classList.toggle('error', error);
 }
 
-function fillTable(id, rows) {
+function fillTable(id, rows, twoLineColumns = []) {
   const elements = rows.map((row) => {
     const element = document.createElement('tr');
-    for (const value of row) {
+    for (const [index, value] of row.entries()) {
       const cell = element.insertCell();
-      cell.textContent = value ?? '—';
+      if (!twoLineColumns.includes(index)) {
+        cell.textContent = value ?? '—';
+        continue;
+      }
+      const label = document.createElement('span');
+      label.className = 'occurrence-wrap';
+      label.textContent = value ?? '—';
+      if (value) label.title = value;
+      cell.append(label);
     }
     return element;
   });
@@ -782,7 +796,7 @@ function renderOccurrencesTable(result) {
     record.area,
     record.motivo,
     record.acionador
-  ]));
+  ]), [7, 8]);
 
   const startItem = (pagina - 1) * tamanhoPagina + 1;
   const endItem = Math.min(totalFiltrado, startItem + rows.length - 1);
