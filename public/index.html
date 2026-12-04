@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#26282b">
   <title>Portal GEIOT | BHTRANS</title>
-  <link rel="icon" href="/favicon.ico?v=0.2.0" sizes="16x16 32x32 48x48 64x64">
+  <link rel="icon" href="/favicon.ico?v=0.2.2" sizes="16x16 32x32 48x48 64x64">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/geiot-app-192.png">
   <link rel="stylesheet" href="/portal.css">
@@ -19,7 +19,7 @@
         <img class="geiot-logo" src="/logo-geiot.webp" alt="Identidade visual GEIOT" width="64" height="64">
         <div>
           <h1>GERÊNCIA DE INTEGRAÇÃO DA OPERAÇÃO DE TRÁFEGO - GEIOT</h1>
-          <p class="subtitle">Portal GEIOT</p>
+          <p class="subtitle">Indicadores do Sistema de Gerenciamento Operacional</p>
           <p class="credit">Desenvolvido por Caio Henriques de O. L. Cordeiro</p>
         </div>
       </div>
@@ -73,71 +73,103 @@
         <button id="panel-retry" type="button" class="secondary">Tentar novamente</button>
       </div>
 
-      <section id="filters-card" class="card filters-card" aria-label="Filtros do painel" hidden>
-        <div class="filters-head">
-          <div>
-            <h3>Filtros do painel</h3>
-            <p class="filters-hint">As alterações são aplicadas automaticamente.</p>
+      <div id="top-dashboard-row" class="top-dashboard-row" hidden>
+        <section id="filters-card" class="card filters-card" aria-label="Filtros do painel">
+          <div class="filters-head">
+            <h3>Filtros</h3>
+            <button id="clear-filters" type="button" class="clear-filters-btn" disabled>
+              <svg class="clear-filters-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M13.013 3H2l8 9.46V19l4 2v-8.54l.9-1.055"></path>
+                <path d="m22 3-5 5"></path>
+                <path d="m17 3 5 5"></path>
+              </svg>
+              <span>Limpar filtros</span>
+            </button>
           </div>
-          <button id="clear-filters" type="button" class="secondary small-btn" disabled>Limpar filtros</button>
-        </div>
 
-        <div class="filters-grid">
-          <div class="filter-group filter-period">
-            <span class="filter-group-label">Período (Data de criação — Belo Horizonte)</span>
-            <div class="date-pair">
-              <label>
-                <span>Data inicial</span>
-                <input id="filter-date-start" type="date" min="2026-01-01">
-              </label>
-              <label>
-                <span>Data final</span>
-                <input id="filter-date-end" type="date" min="2026-01-01">
-              </label>
+          <div class="filters-grid">
+            <div class="filter-group filter-period">
+              <div class="period-head">
+                <span class="filter-group-label">Data de criação</span>
+                <div class="info-popover-wrap">
+                  <button id="period-info-btn" type="button" class="info-icon-btn" aria-label="Explicação sobre o filtro de data de criação" aria-expanded="false" aria-controls="period-info-popover">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <circle cx="12" cy="12" r="10"></circle>
+                      <path d="M12 16v-4"></path>
+                      <path d="M12 8h.01"></path>
+                    </svg>
+                  </button>
+                  <div id="period-info-popover" class="info-popover" role="tooltip" hidden>
+                    Com duas datas: intervalo inclusivo. Com uma data: consulta o dia inteiro. Com ambas vazias: todo o período.
+                  </div>
+                </div>
+              </div>
+              <div class="date-pair">
+                <label>
+                  <span>Data inicial</span>
+                  <input id="filter-date-start" type="date" min="2026-01-01">
+                </label>
+                <label>
+                  <span>Data final</span>
+                  <input id="filter-date-end" type="date" min="2026-01-01">
+                </label>
+              </div>
+              <p id="filter-date-error" class="field-error" role="alert" hidden></p>
             </div>
-            <p class="field-rule">Com duas datas: intervalo inclusivo. Com uma data: consulta o dia inteiro. Com ambas vazias: todo o período.</p>
-            <p id="filter-date-error" class="field-error" role="alert" hidden></p>
+
+            <label class="filter-group filter-tipo">
+              <span>Tipo de ocorrência</span>
+              <select id="filter-tipo">
+                <option value="">Todos os tipos</option>
+              </select>
+            </label>
+
+            <label class="filter-group filter-subtipo">
+              <span>Subtipo de ocorrência</span>
+              <select id="filter-subtipo">
+                <option value="">Todos os subtipos</option>
+              </select>
+            </label>
+
+            <label class="filter-group filter-oid">
+              <span>OID</span>
+              <input id="filter-oid" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="Digite o OID">
+            </label>
+
+            <label class="filter-group filter-area">
+              <span>Área de atuação</span>
+              <select id="filter-area">
+                <option value="">Todas as áreas</option>
+              </select>
+            </label>
+
+            <label class="filter-group filter-motivo">
+              <span>Motivo de fechamento</span>
+              <select id="filter-motivo">
+                <option value="">Todos os motivos</option>
+              </select>
+            </label>
+
+            <div class="filter-group filter-status-group" role="group" aria-labelledby="filter-status-label">
+              <span id="filter-status-label" class="filter-group-label">Status <span class="status-hint">(sem seleção: todos)</span></span>
+              <div id="filter-status-list" class="checkbox-list"></div>
+            </div>
           </div>
 
-          <label class="filter-group">
-            <span>Tipo de ocorrência</span>
-            <select id="filter-tipo">
-              <option value="">Todos os tipos</option>
-            </select>
-          </label>
+          <div id="active-filters" class="active-filters" hidden>
+            <span class="active-filters-label">Filtros ativos:</span>
+            <div id="active-chips" class="chips-wrap"></div>
+          </div>
+        </section>
 
-          <label class="filter-group">
-            <span>Subtipo de ocorrência</span>
-            <select id="filter-subtipo">
-              <option value="">Todos os subtipos</option>
-            </select>
-          </label>
-
-          <label class="filter-group">
-            <span>Área de atuação</span>
-            <select id="filter-area">
-              <option value="">Todas as áreas</option>
-            </select>
-          </label>
-
-          <label class="filter-group">
-            <span>Motivo de fechamento</span>
-            <select id="filter-motivo">
-              <option value="">Todos os motivos</option>
-            </select>
-          </label>
-
-          <fieldset class="filter-group filter-status-group">
-            <legend>Status (sem seleção inclui todos)</legend>
-            <div id="filter-status-list" class="checkbox-list"></div>
-          </fieldset>
-        </div>
-
-        <div id="active-filters" class="active-filters" hidden>
-          <span class="active-filters-label">Filtros ativos:</span>
-          <div id="active-chips" class="chips-wrap"></div>
-        </div>
-      </section>
+        <article id="proportion-card" class="card chart-card proportion-card" aria-label="Finalizado vs. Em aberto">
+          <div class="chart-head">
+            <h3>Finalizado vs. Em aberto</h3>
+            <span class="chart-hint">Clique para filtrar</span>
+          </div>
+          <div id="chart-proporcao" class="proportion-chart"></div>
+        </article>
+      </div>
 
       <section id="charts-grid" class="charts-grid" aria-label="Gráficos interativos" hidden>
         <article class="card chart-card">
@@ -163,14 +195,6 @@
           </div>
           <div id="chart-subtipo" class="bar-chart"></div>
         </article>
-
-        <article class="card chart-card">
-          <div class="chart-head">
-            <h3>Finalizado vs. Em aberto</h3>
-            <span class="chart-hint">Clique para filtrar</span>
-          </div>
-          <div id="chart-proporcao" class="proportion-chart"></div>
-        </article>
       </section>
 
       <section id="recent" class="card table-card" hidden>
@@ -188,15 +212,16 @@
           <table>
             <thead>
               <tr>
-                <th>#</th>
-                <th>Data de criação</th>
-                <th>Tipo</th>
-                <th>Subtipo</th>
-                <th>Status</th>
-                <th>Área de atuação</th>
-                <th>Motivo de fechamento</th>
-                <th>Usuário criador</th>
-                <th>Usuário acionador</th>
+                <th scope="col" aria-sort="none"><button type="button" class="sort-btn" data-sort="oid"><span>OID</span><span class="sort-icon" aria-hidden="true"></span></button></th>
+                <th scope="col" aria-sort="none"><button type="button" class="sort-btn" data-sort="numero"><span>#</span><span class="sort-icon" aria-hidden="true"></span></button></th>
+                <th scope="col" aria-sort="descending"><button type="button" class="sort-btn is-active" data-sort="data"><span>Data de criação</span><span class="sort-icon" aria-hidden="true"></span></button></th>
+                <th scope="col" aria-sort="none"><button type="button" class="sort-btn" data-sort="tipo"><span>Tipo</span><span class="sort-icon" aria-hidden="true"></span></button></th>
+                <th scope="col" aria-sort="none"><button type="button" class="sort-btn" data-sort="subtipo"><span>Subtipo</span><span class="sort-icon" aria-hidden="true"></span></button></th>
+                <th scope="col" aria-sort="none"><button type="button" class="sort-btn" data-sort="status"><span>Status</span><span class="sort-icon" aria-hidden="true"></span></button></th>
+                <th scope="col" aria-sort="none"><button type="button" class="sort-btn" data-sort="area"><span>Área de atuação</span><span class="sort-icon" aria-hidden="true"></span></button></th>
+                <th scope="col" aria-sort="none"><button type="button" class="sort-btn" data-sort="motivo"><span>Motivo de fechamento</span><span class="sort-icon" aria-hidden="true"></span></button></th>
+                <th scope="col" aria-sort="none"><button type="button" class="sort-btn" data-sort="criador"><span>Usuário criador</span><span class="sort-icon" aria-hidden="true"></span></button></th>
+                <th scope="col" aria-sort="none"><button type="button" class="sort-btn" data-sort="acionador"><span>Usuário acionador</span><span class="sort-icon" aria-hidden="true"></span></button></th>
               </tr>
             </thead>
             <tbody id="occurrences"></tbody>
@@ -287,7 +312,7 @@
               <circle cx="6" cy="18" r="3"></circle>
               <path d="M18 9a9 9 0 0 1-9 9"></path>
             </svg>
-            <span id="app-version" class="mono-bold">v0.2.0</span>
+            <span id="app-version" class="mono-bold">v0.2.2</span>
             <span class="status-dot" title="Versão mais recente instalada"></span>
           </button>
 

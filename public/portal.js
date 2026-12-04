@@ -19,8 +19,8 @@ const timeFormat = new Intl.DateTimeFormat('pt-BR', {
 });
 const numberFormat = new Intl.NumberFormat('pt-BR');
 const percentFormat = new Intl.NumberFormat('pt-BR', {
-  minimumFractionDigits: 1,
-  maximumFractionDigits: 1
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2
 });
 
 const formatDate = (value) => (value ? dateFormat.format(new Date(value)) : '—');
@@ -28,9 +28,19 @@ const formatYmd = (ymd) => (ymd ? dayFormat.format(new Date(ymd + 'T00:00:00Z'))
 
 const VERSIONS = [
   {
-    version: 'v0.2.0',
+    version: 'v0.2.2',
     date: '04/12/2026',
     isLatest: true,
+    tag: 'Busca por OID, painel compacto e ordenação',
+    changes: [
+      'Pesquisa por OID e ordenação por coluna antes da paginação.',
+      'Painel de filtros e gráficos reorganizados, com tabela mais compacta.',
+      'Subtítulo Indicadores do Sistema de Gerenciamento Operacional.'
+    ]
+  },
+  {
+    version: 'v0.2.0',
+    date: '04/12/2026',
     tag: 'Filtros do Painel, Gráficos Interativos, Tabela Paginada e Identidade GEAPI FE',
     changes: [
       'Navegação superior no desktop e barra inferior no celular no padrão visual GEAPI FE, com cadeado de status de sessão no módulo Envio de XLS.',
@@ -83,6 +93,8 @@ let activeImport;
 let busy = false;
 let hasConflict = false;
 let panelLoading = false;
+let pendingReload = false;
+let oidDebounceTimer = null;
 let lastFocusedBeforeModal = null;
 let lastOptions = {
   tipos: [],
@@ -96,11 +108,14 @@ let lastOptions = {
 const filters = {
   dataInicio: '',
   dataFim: '',
+  oid: '',
   tipo: '',
   subtipo: '',
   statuses: [],
   area: '',
   motivo: '',
+  ordem: 'data',
+  direcao: 'desc',
   pagina: 1
 };
 
@@ -162,6 +177,7 @@ function buildPanelQuery() {
   const params = new URLSearchParams();
   if (filters.dataInicio) params.set('dataInicio', filters.dataInicio);
   if (filters.dataFim) params.set('dataFim', filters.dataFim);
+  if (filters.oid) params.set('oid', filters.oid);
   if (filters.tipo) params.set('tipo', filters.tipo);
   if (filters.subtipo) params.set('subtipo', filters.subtipo);
   for (const st of filters.statuses) {
@@ -169,6 +185,8 @@ function buildPanelQuery() {
   }
   if (filters.area) params.set('area', filters.area);
   if (filters.motivo) params.set('motivo', filters.motivo);
+  params.set('ordem', filters.ordem);
+  params.set('direcao', filters.direcao);
   params.set('pagina', String(filters.pagina));
   params.set('tamanho', '25');
   const qs = params.toString();
@@ -274,6 +292,7 @@ function hasActiveFilters() {
   return Boolean(
     filters.dataInicio ||
     filters.dataFim ||
+    filters.oid ||
     filters.tipo ||
     filters.subtipo ||
     filters.statuses.length ||
@@ -300,6 +319,17 @@ function renderActiveChips() {
       remove: () => {
         filters.dataFim = '';
         byId('filter-date-end').value = '';
+      }
+    });
+  }
+  if (filters.oid) {
+    chips.push({
+      label: 'OID: ' + filters.oid,
+      remove: () => {
+        clearTimeout(oidDebounceTimer);
+        oidDebounceTimer = null;
+        filters.oid = '';
+        byId('filter-oid').value = '';
       }
     });
   }
@@ -493,8 +523,8 @@ function renderProportionChart(proporcao) {
     cy: 60,
     r: radius,
     fill: 'none',
-    stroke: '#e2e8f0',
-    'stroke-width': 18
+    stroke: '#f1f5f9',
+    'stroke-width': 16
   }));
 
   if (denominador > 0) {
@@ -507,8 +537,8 @@ function renderProportionChart(proporcao) {
         cy: 60,
         r: radius,
         fill: 'none',
-        stroke: '#059669',
-        'stroke-width': isFinalizadoActive ? 21 : 18,
+        stroke: isFinalizadoActive ? '#4E9A7A' : '#8EC5AD',
+        'stroke-width': isFinalizadoActive ? 19 : 16,
         'stroke-dasharray': `${finLen} ${circumference}`,
         transform: 'rotate(-90 60 60)',
         class: 'donut-slice',
@@ -524,8 +554,8 @@ function renderProportionChart(proporcao) {
         cy: 60,
         r: radius,
         fill: 'none',
-        stroke: '#d97706',
-        'stroke-width': isEmAbertoActive ? 21 : 18,
+        stroke: isEmAbertoActive ? '#C98B2B' : '#E7BF7D',
+        'stroke-width': isEmAbertoActive ? 19 : 16,
         'stroke-dasharray': `${abertoLen} ${circumference}`,
         'stroke-dashoffset': String(-finLen),
         transform: 'rotate(-90 60 60)',
@@ -541,8 +571,8 @@ function renderProportionChart(proporcao) {
     x: 60,
     y: 57,
     'text-anchor': 'middle',
-    fill: '#0f172a',
-    'font-size': '16',
+    fill: '#1e293b',
+    'font-size': '18',
     'font-weight': '700'
   });
   centerValue.textContent = numberFormat.format(denominador);
@@ -552,7 +582,7 @@ function renderProportionChart(proporcao) {
     y: 72,
     'text-anchor': 'middle',
     fill: '#64748b',
-    'font-size': '9.5',
+    'font-size': '10.5',
     'font-weight': '600'
   });
   centerSub.textContent = 'na base';
@@ -561,10 +591,10 @@ function renderProportionChart(proporcao) {
   const itemsWrap = document.createElement('div');
   itemsWrap.className = 'proportion-items';
 
-  const makePropButton = (label, count, pct, dotClass, isActive, values) => {
+  const makePropButton = (label, count, pct, variantClass, dotClass, isActive, values) => {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'prop-btn' + (isActive ? ' is-active' : '');
+    btn.className = 'prop-btn ' + variantClass + (isActive ? ' is-active' : '');
     btn.disabled = values.length === 0;
     btn.setAttribute('aria-pressed', String(isActive));
 
@@ -586,8 +616,8 @@ function renderProportionChart(proporcao) {
   };
 
   itemsWrap.append(
-    makePropButton('Finalizado', finalizado, pctFinalizado, 'prop-dot-finalizado', isFinalizadoActive, finalizadoValues),
-    makePropButton('Em aberto', emAberto, pctEmAberto, 'prop-dot-aberto', isEmAbertoActive, emAbertoValues)
+    makePropButton('Finalizado', finalizado, pctFinalizado, 'prop-btn-finalizado', 'prop-dot-finalizado', isFinalizadoActive, finalizadoValues),
+    makePropButton('Em aberto', emAberto, pctEmAberto, 'prop-btn-aberto', 'prop-dot-aberto', isEmAbertoActive, emAbertoValues)
   );
 
   layout.append(svg, itemsWrap);
@@ -649,6 +679,42 @@ function renderCharts(graficos) {
   renderProportionChart(graficos?.proporcao);
 }
 
+function renderSortHeaders() {
+  document.querySelectorAll('#recent th .sort-btn').forEach((btn) => {
+    const col = btn.dataset.sort;
+    const isActive = col === filters.ordem;
+    const th = btn.closest('th');
+    if (th) {
+      th.setAttribute('aria-sort', isActive ? (filters.direcao === 'asc' ? 'ascending' : 'descending') : 'none');
+    }
+    btn.classList.toggle('is-active', isActive);
+    btn.title = isActive
+      ? (filters.direcao === 'asc' ? 'Ordenado em ordem crescente (clique para inverter)' : 'Ordenado em ordem decrescente (clique para inverter)')
+      : 'Ordenar por esta coluna';
+
+    const iconWrap = btn.querySelector('.sort-icon');
+    if (!iconWrap) return;
+    if (!isActive) {
+      iconWrap.replaceChildren();
+      return;
+    }
+
+    const svg = createSvgElement('svg', {
+      viewBox: '0 0 12 12',
+      fill: 'none',
+      stroke: 'currentColor',
+      'stroke-width': '1.8',
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round'
+    });
+    const path = createSvgElement('path', {
+      d: filters.direcao === 'asc' ? 'M3 7.5L6 4.5L9 7.5' : 'M3 4.5L6 7.5L9 4.5'
+    });
+    svg.append(path);
+    iconWrap.replaceChildren(svg);
+  });
+}
+
 function renderOccurrencesTable(result) {
   const totalBase = Number(result.total || 0);
   const totalFiltrado = Number(result.totalFiltrado ?? totalBase);
@@ -656,6 +722,8 @@ function renderOccurrencesTable(result) {
   const pagina = Number(result.pagina || 1);
   const tamanhoPagina = Number(result.tamanhoPagina || 25);
   const totalPaginas = Number(result.totalPaginas || 1);
+
+  renderSortHeaders();
 
   byId('results-summary').textContent =
     `${numberFormat.format(totalFiltrado)} ${totalFiltrado === 1 ? 'ocorrência encontrada' : 'ocorrências encontradas'}`;
@@ -679,6 +747,7 @@ function renderOccurrencesTable(result) {
   scrollEl.hidden = false;
 
   fillTable('occurrences', rows.map((record) => [
+    record.oid,
     record.numero,
     formatDate(record.data),
     record.tipo,
@@ -706,8 +775,12 @@ function renderOccurrencesTable(result) {
 
 async function loadPanel() {
   if (!validateDates()) return;
-  if (panelLoading) return;
+  if (panelLoading) {
+    pendingReload = true;
+    return;
+  }
   panelLoading = true;
+  pendingReload = false;
 
   byId('panel-error').hidden = true;
   byId('table-loading-badge').hidden = false;
@@ -720,6 +793,9 @@ async function loadPanel() {
     if (result.versao) byId('app-version').textContent = 'v' + result.versao;
     byId('last-query-time').textContent = `(${timeFormat.format(new Date())})`;
 
+    if (result.ordenacao?.ordem) filters.ordem = result.ordenacao.ordem;
+    if (result.ordenacao?.direcao) filters.direcao = result.ordenacao.direcao;
+
     const totalBase = Number(result.total || 0);
     const totalFiltrado = Number(result.totalFiltrado ?? totalBase);
     byId('total').textContent = numberFormat.format(totalBase);
@@ -731,7 +807,7 @@ async function loadPanel() {
     renderCharts(result.graficos);
     renderOccurrencesTable(result);
 
-    byId('filters-card').hidden = false;
+    byId('top-dashboard-row').hidden = false;
     byId('charts-grid').hidden = false;
     byId('recent').hidden = false;
 
@@ -739,7 +815,7 @@ async function loadPanel() {
     notice('panel-status', totalBase ? '' : 'Aguardando a primeira importação.');
   } catch (error) {
     notice('panel-status', '', false);
-    byId('filters-card').hidden = true;
+    byId('top-dashboard-row').hidden = true;
     byId('charts-grid').hidden = true;
     byId('recent').hidden = true;
     byId('panel-error-text').textContent = error.message || 'Falha ao carregar os indicadores.';
@@ -749,6 +825,10 @@ async function loadPanel() {
     byId('table-loading-badge').hidden = true;
     byId('refresh-panel-btn').disabled = false;
     byId('refresh-panel-icon').classList.remove('is-spinning');
+    if (pendingReload) {
+      pendingReload = false;
+      loadPanel();
+    }
   }
 }
 
@@ -849,6 +929,38 @@ byId('filter-subtipo').addEventListener('change', (event) => {
   loadPanel();
 });
 
+function applyOidFilter(immediate = false) {
+  const nextOid = byId('filter-oid').value.trim();
+  if (nextOid === filters.oid && !oidDebounceTimer) return;
+  filters.oid = nextOid;
+  filters.pagina = 1;
+  renderActiveChips();
+  clearTimeout(oidDebounceTimer);
+  oidDebounceTimer = null;
+  if (immediate) {
+    loadPanel();
+    return;
+  }
+  oidDebounceTimer = setTimeout(() => {
+    oidDebounceTimer = null;
+    loadPanel();
+  }, 300);
+}
+
+byId('filter-oid').addEventListener('input', () => {
+  applyOidFilter(false);
+});
+
+byId('filter-oid').addEventListener('keydown', (event) => {
+  if (event.key !== 'Enter') return;
+  event.preventDefault();
+  applyOidFilter(true);
+});
+
+byId('filter-oid').addEventListener('change', () => {
+  applyOidFilter(true);
+});
+
 byId('filter-area').addEventListener('change', (event) => {
   filters.area = event.currentTarget.value;
   filters.pagina = 1;
@@ -863,8 +975,11 @@ byId('filter-motivo').addEventListener('change', (event) => {
 
 byId('clear-filters').addEventListener('click', () => {
   if (!hasActiveFilters()) return;
+  clearTimeout(oidDebounceTimer);
+  oidDebounceTimer = null;
   filters.dataInicio = '';
   filters.dataFim = '';
+  filters.oid = '';
   filters.tipo = '';
   filters.subtipo = '';
   filters.statuses = [];
@@ -874,6 +989,7 @@ byId('clear-filters').addEventListener('click', () => {
 
   byId('filter-date-start').value = '';
   byId('filter-date-end').value = '';
+  byId('filter-oid').value = '';
   byId('filter-tipo').value = '';
   populateSelect('filter-subtipo', lastOptions.subtipos || [], 'Todos os subtipos', '');
   byId('filter-area').value = '';
@@ -884,6 +1000,45 @@ byId('clear-filters').addEventListener('click', () => {
 
 byId('panel-retry').addEventListener('click', () => loadPanel());
 byId('refresh-panel-btn').addEventListener('click', () => loadPanel());
+
+function setPeriodInfoOpen(open) {
+  const btn = byId('period-info-btn');
+  const popover = byId('period-info-popover');
+  if (!btn || !popover) return;
+  popover.hidden = !open;
+  btn.setAttribute('aria-expanded', String(open));
+}
+
+byId('period-info-btn').addEventListener('click', (event) => {
+  event.stopPropagation();
+  const popover = byId('period-info-popover');
+  setPeriodInfoOpen(popover.hidden);
+});
+
+document.addEventListener('click', (event) => {
+  const popover = byId('period-info-popover');
+  if (!popover || popover.hidden) return;
+  if (!event.target.closest('.info-popover-wrap')) {
+    setPeriodInfoOpen(false);
+  }
+});
+
+// Ordenação da tabela de ocorrências
+document.querySelectorAll('#recent th .sort-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const col = btn.dataset.sort;
+    if (!col) return;
+    if (filters.ordem === col) {
+      filters.direcao = filters.direcao === 'asc' ? 'desc' : 'asc';
+    } else {
+      filters.ordem = col;
+      filters.direcao = col === 'data' ? 'desc' : 'asc';
+    }
+    filters.pagina = 1;
+    renderSortHeaders();
+    loadPanel();
+  });
+});
 
 // Paginação
 byId('page-first').addEventListener('click', () => {
@@ -989,9 +1144,18 @@ byId('versions-modal').addEventListener('click', (event) => {
   if (event.target === event.currentTarget) closeVersionsModal();
 });
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && !byId('versions-modal').hidden) {
+  if (event.key !== 'Escape') return;
+  if (!byId('versions-modal').hidden) {
     event.preventDefault();
     closeVersionsModal();
+    return;
+  }
+  const popover = byId('period-info-popover');
+  if (popover && !popover.hidden) {
+    event.preventDefault();
+    const shouldFocusBtn = popover.contains(document.activeElement) || document.activeElement === byId('period-info-btn');
+    setPeriodInfoOpen(false);
+    if (shouldFocusBtn) byId('period-info-btn').focus();
   }
 });
 
