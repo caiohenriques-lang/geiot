@@ -3,9 +3,9 @@ import { readFileSync } from 'node:fs';
 
 const packageVersion = (() => {
   try {
-    return JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version || '0.2.6';
+    return JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version || '0.2.7';
   } catch {
-    return '0.2.6';
+    return '0.2.7';
   }
 })();
 
@@ -48,11 +48,19 @@ function addDaysYmd(ymd, days) {
 }
 
 const SORT_COLUMNS = new Set([
-  'oid', 'numero', 'data', 'tipo', 'subtipo', 'status', 'area', 'motivo', 'criador', 'acionador'
+  'oid', 'numero', 'data', 'tipo', 'subtipo', 'endereco', 'status', 'area', 'motivo', 'criador', 'acionador'
 ]);
 const SORT_DIRECTIONS = new Set(['asc', 'desc']);
 const ptCollatorBase = new Intl.Collator('pt-BR', { sensitivity: 'base' });
 const ptCollatorFull = new Intl.Collator('pt-BR');
+
+const searchDateFormat = new Intl.DateTimeFormat('pt-BR', {
+  dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo'
+});
+
+function normalizeSearch(value) {
+  return (value || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+}
 
 function parsePainelParams(query = {}) {
   const cleanText = (val) => {
@@ -102,6 +110,7 @@ function parsePainelParams(query = {}) {
     dataInicio: dataInicio || null,
     dataFim: dataFim || null,
     oid: cleanText(query.oid),
+    busca: cleanText(query.busca),
     tipo: cleanText(query.tipo),
     subtipo: cleanText(query.subtipo),
     statuses,
@@ -231,7 +240,7 @@ function seedDevPreviewData() {
       c.status,
       c.tipo,
       c.subtipo,
-      null,
+      i % 2 ? 'Avenida do Contorno' : 'Rua São Paulo',
       c.area,
       null,
       null,
@@ -335,6 +344,7 @@ function getRowSortValue(row, ordem) {
     case 'data': return row.data;
     case 'tipo': return row.tipoRaw;
     case 'subtipo': return row.subtipoRaw;
+    case 'endereco': return row.endereco;
     case 'status': return row.statusRaw;
     case 'area': return row.areaRaw;
     case 'motivo': return row.motivoRaw;
@@ -442,6 +452,7 @@ function memoryDatabase(acao, entrada = {}) {
         statusRaw: item.dados[1],
         tipoRaw: item.dados[2],
         subtipoRaw: item.dados[3],
+        endereco: item.dados[4],
         areaRaw: item.dados[5],
         motivoRaw: item.dados[15],
         statusVal: statusTrimmed || null,
@@ -478,6 +489,7 @@ function memoryDatabase(acao, entrada = {}) {
       );
     }
 
+    const termos = normalizeSearch(entrada.busca).split(/\s+/).filter(Boolean);
     const filtradas = allBase.filter((row) => {
       if (entrada.oid && normTrim(row.oid) !== entrada.oid) return false;
       if (tsIni !== null) {
@@ -488,7 +500,13 @@ function memoryDatabase(acao, entrada = {}) {
       if (statusSet && (!row.statusVal || !statusSet.has(row.statusVal))) return false;
       if (entrada.area && row.areaVal !== entrada.area) return false;
       if (entrada.motivo && row.motivoVal !== entrada.motivo) return false;
-      return true;
+      if (!termos.length) return true;
+      const dataLocal = Number.isFinite(row.dataTs) ? searchDateFormat.format(row.dataTs) : '';
+      const texto = normalizeSearch([
+        row.oid, row.numero, row.data, dataLocal, row.tipoRaw, row.subtipoRaw,
+        row.endereco, row.statusRaw, row.areaRaw, row.motivoRaw, row.acionador
+      ].join(' '));
+      return termos.every((termo) => texto.includes(termo));
     });
 
     const ordem = SORT_COLUMNS.has(entrada.ordem) ? entrada.ordem : 'data';
@@ -508,6 +526,7 @@ function memoryDatabase(acao, entrada = {}) {
       data: item.data,
       tipo: item.tipoRaw,
       subtipo: item.subtipoRaw,
+      endereco: item.endereco,
       status: item.statusRaw,
       area: item.areaRaw,
       motivo: item.motivoRaw,
@@ -818,6 +837,12 @@ export default async function handler(req, res) {
         throw Object.assign(
           new Error('A migração supabase/004_filtro_oid.sql está pendente no Supabase conectado.'),
           { status: 502, code: 'MIGRACAO_004' }
+        );
+      }
+      if (hasSupabaseConfig() && data.suportaBuscaGeral !== true) {
+        throw Object.assign(
+          new Error('A migração supabase/005_busca_endereco.sql está pendente no Supabase conectado.'),
+          { status: 502, code: 'MIGRACAO_005' }
         );
       }
       return res.json({ ...data, versao: packageVersion });

@@ -28,9 +28,15 @@ const formatYmd = (ymd) => (ymd ? dayFormat.format(new Date(ymd + 'T00:00:00Z'))
 
 const VERSIONS = [
   {
-    version: 'v0.2.6',
+    version: 'v0.2.7',
     date: '04/12/2026',
     isLatest: true,
+    tag: 'Busca geral e endereço das ocorrências',
+    changes: ['Pesquisa pelos campos exibidos na tabela e inclusão da coluna Endereço, com ordenação.']
+  },
+  {
+    version: 'v0.2.6',
+    date: '04/12/2026',
     tag: 'Tabela mais compacta',
     changes: ['Motivo de fechamento e Usuário acionador em até duas linhas, com ajuste de tipografia e cores.']
   },
@@ -121,7 +127,7 @@ let busy = false;
 let hasConflict = false;
 let panelLoading = false;
 let pendingReload = false;
-let oidDebounceTimer = null;
+let searchDebounceTimer = null;
 let lastFocusedBeforeModal = null;
 let lastOptions = {
   tipos: [],
@@ -135,7 +141,7 @@ let lastOptions = {
 const filters = {
   dataInicio: '',
   dataFim: '',
-  oid: '',
+  busca: '',
   tipo: '',
   subtipo: '',
   statuses: [],
@@ -217,7 +223,7 @@ function buildPanelQuery() {
   const params = new URLSearchParams();
   if (filters.dataInicio) params.set('dataInicio', filters.dataInicio);
   if (filters.dataFim) params.set('dataFim', filters.dataFim);
-  if (filters.oid) params.set('oid', filters.oid);
+  if (filters.busca) params.set('busca', filters.busca);
   if (filters.tipo) params.set('tipo', filters.tipo);
   if (filters.subtipo) params.set('subtipo', filters.subtipo);
   for (const st of filters.statuses) {
@@ -332,7 +338,7 @@ function hasActiveFilters() {
   return Boolean(
     filters.dataInicio ||
     filters.dataFim ||
-    filters.oid ||
+    filters.busca ||
     filters.tipo ||
     filters.subtipo ||
     filters.statuses.length ||
@@ -362,14 +368,14 @@ function renderActiveChips() {
       }
     });
   }
-  if (filters.oid) {
+  if (filters.busca) {
     chips.push({
-      label: 'OID: ' + filters.oid,
+      label: 'Busca: ' + filters.busca,
       remove: () => {
-        clearTimeout(oidDebounceTimer);
-        oidDebounceTimer = null;
-        filters.oid = '';
-        byId('filter-oid').value = '';
+        clearTimeout(searchDebounceTimer);
+        searchDebounceTimer = null;
+        filters.busca = '';
+        byId('filter-search').value = '';
       }
     });
   }
@@ -792,11 +798,12 @@ function renderOccurrencesTable(result) {
     formatDate(record.data),
     record.tipo,
     record.subtipo,
+    record.endereco,
     record.status,
     record.area,
     record.motivo,
     record.acionador
-  ]), [7, 8]);
+  ]), [5, 8, 9]);
 
   const startItem = (pagina - 1) * tamanhoPagina + 1;
   const endItem = Math.min(totalFiltrado, startItem + rows.length - 1);
@@ -971,36 +978,36 @@ byId('filter-subtipo').addEventListener('change', (event) => {
   loadPanel();
 });
 
-function applyOidFilter(immediate = false) {
-  const nextOid = byId('filter-oid').value.trim();
-  if (nextOid === filters.oid && !oidDebounceTimer) return;
-  filters.oid = nextOid;
+function applySearchFilter(immediate = false) {
+  const nextSearch = byId('filter-search').value.trim();
+  if (nextSearch === filters.busca && !searchDebounceTimer) return;
+  filters.busca = nextSearch;
   filters.pagina = 1;
   renderActiveChips();
-  clearTimeout(oidDebounceTimer);
-  oidDebounceTimer = null;
+  clearTimeout(searchDebounceTimer);
+  searchDebounceTimer = null;
   if (immediate) {
     loadPanel();
     return;
   }
-  oidDebounceTimer = setTimeout(() => {
-    oidDebounceTimer = null;
+  searchDebounceTimer = setTimeout(() => {
+    searchDebounceTimer = null;
     loadPanel();
   }, 300);
 }
 
-byId('filter-oid').addEventListener('input', () => {
-  applyOidFilter(false);
+byId('filter-search').addEventListener('input', () => {
+  applySearchFilter(false);
 });
 
-byId('filter-oid').addEventListener('keydown', (event) => {
+byId('filter-search').addEventListener('keydown', (event) => {
   if (event.key !== 'Enter') return;
   event.preventDefault();
-  applyOidFilter(true);
+  applySearchFilter(true);
 });
 
-byId('filter-oid').addEventListener('change', () => {
-  applyOidFilter(true);
+byId('filter-search').addEventListener('change', () => {
+  applySearchFilter(true);
 });
 
 byId('filter-area').addEventListener('change', (event) => {
@@ -1017,11 +1024,11 @@ byId('filter-motivo').addEventListener('change', (event) => {
 
 byId('clear-filters').addEventListener('click', () => {
   if (!hasActiveFilters()) return;
-  clearTimeout(oidDebounceTimer);
-  oidDebounceTimer = null;
+  clearTimeout(searchDebounceTimer);
+  searchDebounceTimer = null;
   filters.dataInicio = '';
   filters.dataFim = '';
-  filters.oid = '';
+  filters.busca = '';
   filters.tipo = '';
   filters.subtipo = '';
   filters.statuses = [];
@@ -1031,7 +1038,7 @@ byId('clear-filters').addEventListener('click', () => {
 
   byId('filter-date-start').value = '';
   byId('filter-date-end').value = '';
-  byId('filter-oid').value = '';
+  byId('filter-search').value = '';
   byId('filter-tipo').value = '';
   populateSelect('filter-subtipo', lastOptions.subtipos || [], 'Todos os subtipos', '');
   byId('filter-area').value = '';

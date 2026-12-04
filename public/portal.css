@@ -327,7 +327,7 @@ main {
   grid-column: span 3;
 }
 
-.filter-oid,
+.filter-search,
 .filter-area,
 .filter-motivo {
   grid-column: span 4;
@@ -1636,7 +1636,7 @@ button.small-btn {
   }
 
   .filter-period,
-  .filter-oid,
+  .filter-search,
   .filter-status-group {
     grid-column: span 2;
   }
@@ -1756,7 +1756,7 @@ button.small-btn {
   }
 
   .filter-period,
-  .filter-oid,
+  .filter-search,
   .filter-status-group {
     grid-column: span 2;
   }
@@ -1797,7 +1797,7 @@ button.small-btn {
   .filter-period,
   .filter-tipo,
   .filter-subtipo,
-  .filter-oid,
+  .filter-search,
   .filter-area,
   .filter-motivo,
   .filter-status-group {
