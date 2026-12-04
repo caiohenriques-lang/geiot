@@ -29,9 +29,15 @@ const formatYmd = (ymd) => (ymd ? dayFormat.format(new Date(ymd + 'T00:00:00Z'))
 
 const VERSIONS = [
   {
-    version: 'v0.3.3',
+    version: 'v0.3.4',
     date: '04/12/2026',
     isLatest: true,
+    tag: 'Timbre e rodapé em todas as páginas do PDF',
+    changes: ['Cabeçalho institucional, marcas e rodapé numerado em todas as páginas dos relatórios.']
+  },
+  {
+    version: 'v0.3.3',
+    date: '04/12/2026',
     tag: 'Gráficos na primeira página do PDF',
     changes: ['Quatro gráficos em uma grade de duas por duas no A4 horizontal, com a lista a partir da segunda página.']
   },

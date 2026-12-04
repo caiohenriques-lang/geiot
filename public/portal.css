@@ -2025,6 +2025,20 @@ button.small-btn {
 #print-report { display: none; }
 
 @page {
+  @top-left {
+    font: 8.5pt/1.4 Arial, sans-serif;
+    color: #172237;
+    white-space: pre-line;
+    text-align: left;
+    vertical-align: middle;
+    border-bottom: .35pt solid #cbd5e1;
+  }
+  @top-right {
+    width: 53mm;
+    text-align: right;
+    vertical-align: middle;
+    border-bottom: .35pt solid #cbd5e1;
+  }
   @bottom-left {
     content: "GEIOT — Gerência de Integração da Operação de Tráfego | Prefeitura de Belo Horizonte\A Desenvolvido por Caio Henriques de O. L. Cordeiro\A https://geiot-sistemas.vercel.app/";
     white-space: pre;
@@ -2045,8 +2059,8 @@ button.small-btn {
     vertical-align: middle;
   }
 }
-@page geiot-list { size: A4 landscape; margin: 5mm 7mm 16mm; }
-@page geiot-occurrence { size: A4 portrait; margin: 7mm 9mm 16mm; }
+@page geiot-list { size: A4 landscape; margin: 32mm 7mm 16mm; }
+@page geiot-occurrence { size: A4 portrait; margin: 32mm 9mm 16mm; }
 
 @media print {
   body.printing-report { display: block; min-height: 0; background: #fff; }
@@ -2060,25 +2074,6 @@ button.small-btn {
     print-color-adjust: exact;
   }
   body.printing-report > #print-report.print-list { page: geiot-list; font-size: 8pt; }
-  #print-report .report-header {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 55mm;
-    align-items: start;
-    gap: 5mm;
-    padding-bottom: 4mm;
-    margin-bottom: 3mm;
-    border-bottom: .35pt solid #cbd5e1;
-  }
-  #print-report .report-header img { justify-self: end; width: 52mm; height: auto; margin-top: 1mm; }
-  #print-report .report-header h1 { margin: 0; font-size: 11.5pt; line-height: 1.25; font-weight: 700; }
-  #print-report .report-subtitle { margin: 1.5mm 0 0; font-size: 8.5pt; color: #334155; }
-  #print-report .report-metadata {
-    margin: 3mm 0 0;
-    font-size: 7.25pt;
-    line-height: 1.35;
-    color: #52627a;
-    overflow-wrap: anywhere;
-  }
   #print-report table { width: 100%; border-collapse: collapse; table-layout: fixed; }
   #print-report thead { display: table-header-group; }
   #print-report tr { break-inside: avoid; }
@@ -2103,7 +2098,7 @@ button.small-btn {
   #print-report .occurrence-detail-section h3 { break-after: avoid; }
   #print-report .report-cover {
     display: flow-root;
-    height: 186mm;
+    height: 159mm;
     break-after: page;
     overflow: hidden;
   }

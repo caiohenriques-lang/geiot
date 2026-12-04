@@ -159,37 +159,52 @@ export async function printReport(title, subtitle, content, landscape = false, m
   if (document.body.classList.contains('printing-report')) return;
   const report = document.querySelector('#print-report');
   const previousTitle = document.title;
-  const header = element('header', 'report-header');
-  const logo = element('img');
-  logo.src = '/logo_pbh_bhtrans.png';
-  logo.alt = 'BHTRANS e Prefeitura de Belo Horizonte';
-  const labels = element('div');
-  const filterSummary = metadata.length > 300 ? metadata.slice(0, 299) + '…' : metadata;
-  labels.append(
-    element('h1', null, 'GERÊNCIA DE INTEGRAÇÃO DA OPERAÇÃO DE TRÁFEGO - GEIOT'),
-    element('p', 'report-subtitle', 'Sistema de Gerenciamento Operacional — ' + title),
-    element('p', 'report-metadata', [subtitle, 'Exportado em: ' + reportTime.format(new Date()), filterSummary].filter(Boolean).join(' | '))
-  );
-  header.append(labels, logo);
-  report.classList.toggle('print-list', landscape);
-  if (landscape) {
-    const cover = element('div', 'report-cover');
-    cover.append(header, content.firstElementChild);
-    report.replaceChildren(cover, content);
-  } else {
-    report.replaceChildren(header, content);
-  }
-  document.title = title + ' — GEIOT';
+  const printHeader = document.createElement('style');
   document.body.classList.add('printing-report');
 
   const cleanup = () => {
+    printHeader.remove();
     document.body.classList.remove('printing-report');
     document.title = previousTitle;
     report.replaceChildren();
   };
-  window.addEventListener('afterprint', cleanup, { once: true });
+
   try {
-    await logo.decode().catch(() => {});
+    const filterSummary = metadata.length > 300 ? metadata.slice(0, 299) + '…' : metadata;
+    const page = landscape ? 'geiot-list' : 'geiot-occurrence';
+    const lines = [
+      'GERÊNCIA DE INTEGRAÇÃO DA OPERAÇÃO DE TRÁFEGO - GEIOT',
+      'Sistema de Gerenciamento Operacional — ' + title,
+      [subtitle, 'Exportado em: ' + reportTime.format(new Date()), filterSummary].filter(Boolean).join(' | ')
+    ];
+    const text = lines.map((line) => JSON.stringify(line.replace(/[\x00-\x1f\x7f]/g, ' '))).join(' "\\A " ');
+    const mark = new Image();
+    mark.src = '/logo_pbh_bhtrans.png';
+    await mark.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = 196;
+    canvas.height = Math.round(canvas.width * mark.naturalHeight / mark.naturalWidth);
+    canvas.getContext('2d').drawImage(mark, 0, 0, canvas.width, canvas.height);
+    const logo = canvas.toDataURL('image/png');
+    const preparedMark = new Image();
+    preparedMark.src = logo;
+    await preparedMark.decode();
+    printHeader.media = 'print';
+    printHeader.textContent = '@page ' + page + ' {' +
+      '@top-left { content: ' + text + '; }' +
+      '@top-right { content: url("' + logo + '"); } }';
+    document.head.append(printHeader);
+
+    report.classList.toggle('print-list', landscape);
+    if (landscape) {
+      const cover = element('div', 'report-cover');
+      cover.append(content.firstElementChild);
+      report.replaceChildren(cover, content);
+    } else {
+      report.replaceChildren(content);
+    }
+    document.title = title + ' — GEIOT';
+    window.addEventListener('afterprint', cleanup, { once: true });
     window.print();
   } catch (error) {
     window.removeEventListener('afterprint', cleanup);
