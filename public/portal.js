@@ -29,9 +29,15 @@ const formatYmd = (ymd) => (ymd ? dayFormat.format(new Date(ymd + 'T00:00:00Z'))
 
 const VERSIONS = [
   {
-    version: 'v0.3.4',
+    version: 'v0.3.5',
     date: '04/12/2026',
     isLatest: true,
+    tag: 'Indicador de carregamento do painel',
+    changes: ['Aviso central com animação discreta ao consultar os dados do painel.']
+  },
+  {
+    version: 'v0.3.4',
+    date: '04/12/2026',
     tag: 'Timbre e rodapé em todas as páginas do PDF',
     changes: ['Cabeçalho institucional, marcas e rodapé numerado em todas as páginas dos relatórios.']
   },
@@ -173,6 +179,7 @@ let displayedPanelQuery = null;
 let busy = false;
 let hasConflict = false;
 let panelLoading = false;
+let panelLoadingTimer;
 let pendingReload = false;
 let searchDebounceTimer = null;
 let lastFocusedBeforeModal = null;
@@ -1032,6 +1039,21 @@ function renderOccurrencesTable(result) {
   paginationEl.hidden = false;
 }
 
+function showPanelLoading(loading) {
+  const indicator = byId('panel-loading');
+  clearTimeout(panelLoadingTimer);
+  for (const id of ['top-dashboard-row', 'charts-grid', 'recent']) {
+    byId(id).setAttribute('aria-busy', String(loading));
+  }
+  if (!loading) {
+    indicator.hidden = true;
+  } else if (displayedPanelQuery === null) {
+    indicator.hidden = false;
+  } else {
+    panelLoadingTimer = setTimeout(() => { indicator.hidden = false; }, 160);
+  }
+}
+
 async function loadPanel() {
   if (!validateDates()) return;
   if (panelLoading) {
@@ -1042,10 +1064,10 @@ async function loadPanel() {
   pendingReload = false;
 
   byId('panel-error').hidden = true;
-  byId('table-loading-badge').hidden = false;
+  showPanelLoading(true);
   byId('refresh-panel-btn').disabled = true;
   byId('refresh-panel-icon').classList.add('is-spinning');
-  notice('panel-status', 'Carregando indicadores…');
+  notice('panel-status');
 
   try {
     const query = buildPanelQuery();
@@ -1083,7 +1105,7 @@ async function loadPanel() {
     byId('panel-error').hidden = false;
   } finally {
     panelLoading = false;
-    byId('table-loading-badge').hidden = true;
+    showPanelLoading(false);
     byId('refresh-panel-btn').disabled = false;
     byId('refresh-panel-icon').classList.remove('is-spinning');
     if (pendingReload) {

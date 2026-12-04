@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#26282b">
   <title>Portal GEIOT | BHTRANS</title>
-  <link rel="icon" href="/favicon.ico?v=0.3.4" sizes="16x16 32x32 48x48 64x64">
+  <link rel="icon" href="/favicon.ico?v=0.3.5" sizes="16x16 32x32 48x48 64x64">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/geiot-app-192.png">
   <link rel="stylesheet" href="/portal.css">
@@ -65,7 +65,14 @@
     <section id="indicadores">
       <div class="section-head">
         <h2>Indicadores</h2>
-        <p id="panel-status" class="status-msg" role="status" aria-live="polite">Carregando indicadores…</p>
+        <p id="panel-status" class="status-msg" role="status" aria-live="polite"></p>
+      </div>
+
+      <div id="panel-loading" class="panel-loading" role="status" hidden>
+        <div class="panel-loading-card">
+          <span class="panel-loading-spinner" aria-hidden="true"></span>
+          <span>Carregando dados…</span>
+        </div>
       </div>
 
       <div id="panel-error" class="card error-banner" role="alert" hidden>
@@ -219,7 +226,6 @@
         </header>
         <div class="table-head">
           <p id="results-summary" class="table-summary"></p>
-          <span id="table-loading-badge" class="loading-pill" hidden>Atualizando…</span>
           <p id="export-occurrences-status" class="report-status" role="status"></p>
         </div>
 
@@ -345,7 +351,7 @@
               <circle cx="6" cy="18" r="3"></circle>
               <path d="M18 9a9 9 0 0 1-9 9"></path>
             </svg>
-            <span id="app-version" class="mono-bold">v0.3.4</span>
+            <span id="app-version" class="mono-bold">v0.3.5</span>
             <span class="status-dot" title="Versão mais recente instalada"></span>
           </button>
 
