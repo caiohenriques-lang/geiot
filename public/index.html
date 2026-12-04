@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#26282b">
   <title>Portal GEIOT | BHTRANS</title>
+  <link rel="icon" href="/favicon.ico?v=0.1.2" sizes="16x16 32x32 48x48 64x64">
   <link rel="stylesheet" href="/portal.css">
   <script defer src="/vendor/xlsx.full.min.js"></script>
   <script type="module" src="/portal.js"></script>
@@ -12,12 +13,15 @@
 <body>
   <header class="masthead">
     <div class="wrap header-inner">
-      <div>
-        <h1>GERÊNCIA DE INTEGRAÇÃO DA OPERAÇÃO DE TRÁFEGO - GEIOT</h1>
-        <p class="subtitle">Portal GEIOT</p>
-        <p class="credit">Desenvolvido por Caio Henriques de O. L. Cordeiro</p>
+      <div class="header-brand">
+        <img class="geiot-logo" src="/logo-geiot.webp" alt="" width="64" height="64">
+        <div>
+          <h1>GERÊNCIA DE INTEGRAÇÃO DA OPERAÇÃO DE TRÁFEGO - GEIOT</h1>
+          <p class="subtitle">Portal GEIOT</p>
+          <p class="credit">Desenvolvido por Caio Henriques de O. L. Cordeiro</p>
+        </div>
       </div>
-      <img src="/logo_pbh_bhtrans.png" alt="BHTRANS e Prefeitura de Belo Horizonte">
+      <img class="institutional-logo" src="/logo_pbh_bhtrans.png" alt="BHTRANS e Prefeitura de Belo Horizonte">
     </div>
   </header>
   <nav aria-label="Módulos">
@@ -80,7 +84,7 @@
   <footer>
     <div class="wrap footer-inner">
       <span>Desenvolvido por Caio Henriques de O. L. Cordeiro</span>
-      <details><summary>Versão 0.1.1</summary><p>Importação por OID e diagnóstico da conexão com o Supabase.</p></details>
+      <details><summary>Versão 0.1.2</summary><p>Identidade visual GEIOT no cabeçalho e no ícone da aba.</p></details>
     </div>
   </footer>
 </body>
