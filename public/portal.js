@@ -28,9 +28,15 @@ const formatYmd = (ymd) => (ymd ? dayFormat.format(new Date(ymd + 'T00:00:00Z'))
 
 const VERSIONS = [
   {
-    version: 'v0.2.8',
+    version: 'v0.2.9',
     date: '04/12/2026',
     isLatest: true,
+    tag: 'Pesquisa e Filtros no padrão GEAPI FE',
+    changes: ['Faixa recolhível, campos compactos e busca geral em destaque.']
+  },
+  {
+    version: 'v0.2.8',
+    date: '04/12/2026',
     tag: 'Detalhes das ocorrências e tabela adaptável',
     changes: ['Etiquetas de status e área, modal da ocorrência e leitura sem rolagem lateral.']
   },

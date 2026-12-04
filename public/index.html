@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#26282b">
   <title>Portal GEIOT | BHTRANS</title>
-  <link rel="icon" href="/favicon.ico?v=0.2.8" sizes="16x16 32x32 48x48 64x64">
+  <link rel="icon" href="/favicon.ico?v=0.2.9" sizes="16x16 32x32 48x48 64x64">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/geiot-app-192.png">
   <link rel="stylesheet" href="/portal.css">
@@ -75,86 +75,101 @@
 
       <div id="top-dashboard-row" class="top-dashboard-row" hidden>
         <section id="filters-card" class="card filters-card" aria-label="Filtros do painel">
-          <div class="filters-head">
-            <h3>Filtros</h3>
-            <button id="clear-filters" type="button" class="clear-filters-btn" disabled>
-              <svg class="clear-filters-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M13.013 3H2l8 9.46V19l4 2v-8.54l.9-1.055"></path>
-                <path d="m22 3-5 5"></path>
-                <path d="m17 3 5 5"></path>
-              </svg>
-              <span>Limpar filtros</span>
-            </button>
-          </div>
+          <details class="filters-disclosure" open>
+            <summary class="filters-head">
+              <span class="filters-heading">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18l-7 8v6l-4 2v-8z"></path></svg>
+                Pesquisa e Filtros
+              </span>
+              <span class="filters-toggle">
+                <span class="filters-expanded">Recolher</span>
+                <span class="filters-collapsed">Expandir</span>
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 10 4-4 4 4"></path></svg>
+              </span>
+            </summary>
 
-          <div class="filters-grid">
-            <div class="filter-group filter-period">
-              <div class="period-head">
-                <span class="filter-group-label">Data de criação</span>
-                <div class="info-popover-wrap">
-                  <button id="period-info-btn" type="button" class="info-icon-btn" aria-label="Explicação sobre o filtro de data de criação" aria-expanded="false" aria-controls="period-info-popover">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <circle cx="12" cy="12" r="10"></circle>
-                      <path d="M12 16v-4"></path>
-                      <path d="M12 8h.01"></path>
-                    </svg>
-                  </button>
-                  <div id="period-info-popover" class="info-popover" role="tooltip" hidden>
-                    Com duas datas: intervalo inclusivo. Com uma data: consulta o dia inteiro. Com ambas vazias: todo o período.
+            <div class="filters-grid">
+              <label class="filter-group filter-search">
+                <span>Busca geral</span>
+                <span class="filter-search-field">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="m16 16 4 4"></path></svg>
+                  <input id="filter-search" type="search" maxlength="255" autocomplete="off" placeholder="Endereço, OID, tipo, status…">
+                </span>
+              </label>
+
+              <label class="filter-group filter-area">
+                <span>Área de atuação</span>
+                <select id="filter-area">
+                  <option value="">Todas as áreas</option>
+                </select>
+              </label>
+
+              <label class="filter-group filter-motivo">
+                <span>Motivo de fechamento</span>
+                <select id="filter-motivo">
+                  <option value="">Todos os motivos</option>
+                </select>
+              </label>
+
+              <div class="filter-group filter-period">
+                <div class="period-head">
+                  <span class="filter-group-label">Data de criação</span>
+                  <div class="info-popover-wrap">
+                    <button id="period-info-btn" type="button" class="info-icon-btn" aria-label="Explicação sobre o filtro de data de criação" aria-expanded="false" aria-controls="period-info-popover">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <path d="M12 16v-4"></path>
+                        <path d="M12 8h.01"></path>
+                      </svg>
+                    </button>
+                    <div id="period-info-popover" class="info-popover" role="tooltip" hidden>
+                      Com duas datas: intervalo inclusivo. Com uma data: consulta o dia inteiro. Com ambas vazias: todo o período.
+                    </div>
                   </div>
                 </div>
+                <div class="date-pair">
+                  <label>
+                    <span>Data inicial</span>
+                    <input id="filter-date-start" type="date" min="2026-01-01">
+                  </label>
+                  <label>
+                    <span>Data final</span>
+                    <input id="filter-date-end" type="date" min="2026-01-01">
+                  </label>
+                </div>
+                <p id="filter-date-error" class="field-error" role="alert" hidden></p>
               </div>
-              <div class="date-pair">
-                <label>
-                  <span>Data inicial</span>
-                  <input id="filter-date-start" type="date" min="2026-01-01">
-                </label>
-                <label>
-                  <span>Data final</span>
-                  <input id="filter-date-end" type="date" min="2026-01-01">
-                </label>
+
+              <label class="filter-group filter-tipo">
+                <span>Tipo de ocorrência</span>
+                <select id="filter-tipo">
+                  <option value="">Todos os tipos</option>
+                </select>
+              </label>
+
+              <label class="filter-group filter-subtipo">
+                <span>Subtipo de ocorrência</span>
+                <select id="filter-subtipo">
+                  <option value="">Todos os subtipos</option>
+                </select>
+              </label>
+
+              <div class="filter-group filter-status-group" role="group" aria-labelledby="filter-status-label">
+                <span id="filter-status-label" class="filter-group-label">Status <span class="status-hint">(sem seleção: todos)</span></span>
+                <div id="filter-status-list" class="checkbox-list"></div>
               </div>
-              <p id="filter-date-error" class="field-error" role="alert" hidden></p>
             </div>
-
-            <label class="filter-group filter-tipo">
-              <span>Tipo de ocorrência</span>
-              <select id="filter-tipo">
-                <option value="">Todos os tipos</option>
-              </select>
-            </label>
-
-            <label class="filter-group filter-subtipo">
-              <span>Subtipo de ocorrência</span>
-              <select id="filter-subtipo">
-                <option value="">Todos os subtipos</option>
-              </select>
-            </label>
-
-            <label class="filter-group filter-search">
-              <span>Busca geral</span>
-              <input id="filter-search" type="search" maxlength="255" autocomplete="off" placeholder="Endereço, OID, tipo, status…">
-            </label>
-
-            <label class="filter-group filter-area">
-              <span>Área de atuação</span>
-              <select id="filter-area">
-                <option value="">Todas as áreas</option>
-              </select>
-            </label>
-
-            <label class="filter-group filter-motivo">
-              <span>Motivo de fechamento</span>
-              <select id="filter-motivo">
-                <option value="">Todos os motivos</option>
-              </select>
-            </label>
-
-            <div class="filter-group filter-status-group" role="group" aria-labelledby="filter-status-label">
-              <span id="filter-status-label" class="filter-group-label">Status <span class="status-hint">(sem seleção: todos)</span></span>
-              <div id="filter-status-list" class="checkbox-list"></div>
+            <div class="filters-actions">
+              <button id="clear-filters" type="button" class="clear-filters-btn" disabled>
+                <svg class="clear-filters-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M13.013 3H2l8 9.46V19l4 2v-8.54l.9-1.055"></path>
+                  <path d="m22 3-5 5"></path>
+                  <path d="m17 3 5 5"></path>
+                </svg>
+                <span>Limpar filtros</span>
+              </button>
             </div>
-          </div>
+          </details>
 
           <div id="active-filters" class="active-filters" hidden>
             <span class="active-filters-label">Filtros ativos:</span>
@@ -327,7 +342,7 @@
               <circle cx="6" cy="18" r="3"></circle>
               <path d="M18 9a9 9 0 0 1-9 9"></path>
             </svg>
-            <span id="app-version" class="mono-bold">v0.2.8</span>
+            <span id="app-version" class="mono-bold">v0.2.9</span>
             <span class="status-dot" title="Versão mais recente instalada"></span>
           </button>
 
