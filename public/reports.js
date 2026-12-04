@@ -21,11 +21,20 @@ export async function collectReportRows(loadPage, query) {
   if (rows.length !== first.totalFiltrado || new Set(rows.map((row) => row.oid)).size !== rows.length) {
     throw new Error('A lista mudou durante a exportação. Tente novamente.');
   }
-  return rows;
+  return { rows, charts: first.graficos };
 }
 
 export function reportTable(columns, rows) {
   const table = document.createElement('table');
+  table.className = 'report-occurrences';
+  const widths = [7, 4, 9, 9, 8, 9, 18, 6, 6, 13, 11];
+  const group = document.createElement('colgroup');
+  for (const width of widths) {
+    const column = document.createElement('col');
+    column.style.width = width + '%';
+    group.append(column);
+  }
+  table.append(group);
   const heading = table.createTHead().insertRow();
   for (const label of columns) {
     const cell = document.createElement('th');
@@ -41,22 +50,118 @@ export function reportTable(columns, rows) {
   return table;
 }
 
-export function printReport(title, subtitle, content, landscape = false) {
+const reportNumber = new Intl.NumberFormat('pt-BR');
+const reportPercent = new Intl.NumberFormat('pt-BR', {
+  style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2
+});
+const reportTime = new Intl.DateTimeFormat('pt-BR', {
+  dateStyle: 'short', timeStyle: 'medium', timeZone: 'America/Sao_Paulo'
+});
+
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function barChart(title, values, color) {
+  const section = element('section', 'report-chart');
+  section.append(element('h3', null, title));
+  if (!values.length) {
+    section.append(element('p', null, 'Nenhum dado neste recorte.'));
+    return section;
+  }
+  const maximum = Math.max(...values.map((item) => item.total), 1);
+  for (const item of values) {
+    const row = element('div', 'report-bar-row');
+    const track = element('span', 'report-bar-track');
+    const bar = element('span', 'report-bar');
+    bar.style.width = (100 * item.total / maximum) + '%';
+    bar.style.backgroundColor = color;
+    track.append(bar);
+    row.append(element('span', null, item.label || item.valor),
+      track, element('strong', null, reportNumber.format(item.total)));
+    section.append(row);
+  }
+  return section;
+}
+
+function proportionChart(proportion) {
+  const section = element('section', 'report-chart report-proportion');
+  section.append(element('h3', null, 'Proporção de finalizados e em aberto'));
+  const done = Number(proportion.finalizado || 0);
+  const open = Number(proportion.emAberto || 0);
+  const total = done + open;
+  const body = element('div', 'report-proportion-body');
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 100 100');
+  svg.setAttribute('class', 'report-donut');
+  svg.setAttribute('aria-hidden', 'true');
+  function circle(color) {
+    const node = document.createElementNS(svg.namespaceURI, 'circle');
+    for (const [key, value] of Object.entries({
+      cx: 50, cy: 50, r: 39, fill: 'none', stroke: color, 'stroke-width': 15,
+      pathLength: 100, transform: 'rotate(-90 50 50)'
+    })) node.setAttribute(key, value);
+    svg.append(node);
+    return node;
+  }
+  circle(total ? '#e7bf7d' : '#e2e8f0');
+  if (total && done) {
+    const arc = circle('#8ec5ad');
+    arc.setAttribute('stroke-dasharray', (done / total * 100) + ' 100');
+  }
+  const text = document.createElementNS(svg.namespaceURI, 'text');
+  text.setAttribute('x', '50');
+  text.setAttribute('y', '54');
+  text.setAttribute('text-anchor', 'middle');
+  text.textContent = reportNumber.format(total);
+  svg.append(text);
+  const legend = element('div', 'report-proportion-legend');
+  for (const [label, count, color] of [['Finalizado', done, '#8ec5ad'], ['Em aberto', open, '#e7bf7d']]) {
+    const line = element('div');
+    const swatch = element('span', 'report-swatch');
+    swatch.style.backgroundColor = color;
+    line.append(swatch, element('span', null, label), element('strong', null,
+      reportNumber.format(count) + (total ? ' (' + reportPercent.format(count / total) + ')' : '')));
+    legend.append(line);
+  }
+  body.append(svg, legend);
+  section.append(body, element('p', 'report-chart-note',
+    'Base dos percentuais: ' + reportNumber.format(total) +
+    ' ocorrências. Excluídas: ' + reportNumber.format(proportion.excluidos || 0) + '.'));
+  return section;
+}
+
+export function reportCharts(charts) {
+  const appendix = element('section', 'report-appendix');
+  appendix.append(element('h2', null, 'Indicadores das ocorrências'),
+    barChart('Ocorrências por tipo', charts.porTipo || [], '#93b4dc'),
+    barChart('Ocorrências por motivo de fechamento', charts.porMotivo || [], '#8fc6bd'),
+    barChart('Ocorrências por subtipo', charts.porSubtipo || [], '#b7ade1'),
+    proportionChart(charts.proporcao || {}));
+  return appendix;
+}
+
+export async function printReport(title, subtitle, content, landscape = false, metadata = '') {
   if (document.body.classList.contains('printing-report')) return;
   const report = document.querySelector('#print-report');
   const previousTitle = document.title;
-  const header = document.createElement('header');
-  const logo = document.createElement('img');
+  const header = element('header', 'report-header');
+  const logo = element('img');
   logo.src = '/logo_pbh_bhtrans.png';
   logo.alt = 'BHTRANS e Prefeitura de Belo Horizonte';
-  const heading = document.createElement('h1');
-  heading.textContent = title;
-  const description = document.createElement('p');
-  description.textContent = subtitle;
-  header.append(logo, heading, description);
+  const labels = element('div');
+  labels.append(
+    element('h1', null, 'GERÊNCIA DE INTEGRAÇÃO DA OPERAÇÃO DE TRÁFEGO - GEIOT'),
+    element('p', 'report-subtitle', 'Sistema de Gerenciamento Operacional — ' + title),
+    element('p', 'report-metadata', [subtitle, 'Exportado em: ' + reportTime.format(new Date()), metadata].filter(Boolean).join(' | '))
+  );
+  header.append(labels, logo);
   report.classList.toggle('print-list', landscape);
   report.replaceChildren(header, content);
-  document.title = title;
+  document.title = title + ' — GEIOT';
   document.body.classList.add('printing-report');
 
   const cleanup = () => {
@@ -66,6 +171,7 @@ export function printReport(title, subtitle, content, landscape = false) {
   };
   window.addEventListener('afterprint', cleanup, { once: true });
   try {
+    await logo.decode().catch(() => {});
     window.print();
   } catch (error) {
     window.removeEventListener('afterprint', cleanup);

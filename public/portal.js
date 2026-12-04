@@ -1,5 +1,5 @@
 import { columns, parseReport } from './xls.js';
-import { collectReportRows, printReport, reportTable } from './reports.js';
+import { collectReportRows, printReport, reportCharts, reportTable } from './reports.js';
 
 const byId = (id) => document.getElementById(id);
 const SEM_INFORMACAO = '__SEM_INFORMACAO__';
@@ -29,9 +29,15 @@ const formatYmd = (ymd) => (ymd ? dayFormat.format(new Date(ymd + 'T00:00:00Z'))
 
 const VERSIONS = [
   {
-    version: 'v0.3.1',
+    version: 'v0.3.2',
     date: '04/12/2026',
     isLatest: true,
+    tag: 'PDF institucional com os quatro gráficos',
+    changes: ['Relatório de ocorrências no padrão GEAPI FE, com filtros, paginação e gráficos do mesmo recorte.']
+  },
+  {
+    version: 'v0.3.1',
+    date: '04/12/2026',
     tag: 'Data de encerramento das ocorrências',
     changes: ['Data de encerramento na lista e no PDF, com ordenação pelo cabeçalho.']
   },
@@ -336,11 +342,11 @@ async function openOccurrence(record, trigger) {
 
 byId('occurrence-login').addEventListener('click', () => byId('occurrence-details').close());
 
-byId('export-occurrence').addEventListener('click', () => {
+byId('export-occurrence').addEventListener('click', async () => {
   const content = byId('occurrence-fields').cloneNode(true);
   content.removeAttribute('id');
   try {
-    printReport(byId('occurrence-title').textContent, byId('occurrence-subtitle').textContent, content);
+    await printReport(byId('occurrence-title').textContent, byId('occurrence-subtitle').textContent, content);
   } catch {
     notice('occurrence-note', 'Não foi possível abrir a impressão do PDF.', true);
   }
@@ -354,14 +360,29 @@ byId('export-occurrences').addEventListener('click', async (event) => {
   button.disabled = true;
   notice('export-occurrences-status', 'Preparando PDF…');
   try {
-    const rows = await collectReportRows((params) => request(null, {}, params), query);
+    const { rows, charts } = await collectReportRows((params) => request(null, {}, params), query);
     if (!rows.length) {
       notice('export-occurrences-status', 'Não há ocorrências para exportar.');
       return;
     }
-    const content = reportTable(occurrenceColumns.map(([, label]) => label),
-      rows.map((record) => occurrenceColumns.map(([key]) => occurrenceValue(key, record[key]))));
-    printReport('Lista de ocorrências — GEIOT', numberFormat.format(rows.length) + ' ocorrências', content, true);
+    const content = document.createElement('div');
+    content.append(reportTable(occurrenceColumns.map(([, label]) => label),
+      rows.map((record) => occurrenceColumns.map(([key]) => occurrenceValue(key, record[key])))),
+      reportCharts(charts || {}));
+    const params = new URLSearchParams(query);
+    const filterLabels = {
+      busca: 'Busca', dataInicio: 'Data inicial', dataFim: 'Data final', tipo: 'Tipo', subtipo: 'Subtipo',
+      status: 'Status', area: 'Área de atuação', motivo: 'Motivo de fechamento', oid: 'OID'
+    };
+    const active = Object.entries(filterLabels).flatMap(([key, label]) => {
+      const values = params.getAll(key);
+      if (!values.length) return [];
+      const labels = values.map((value) => key === 'dataInicio' || key === 'dataFim'
+        ? formatYmd(value) : value === SEM_INFORMACAO ? 'Sem informação' : value);
+      return [label + ': ' + labels.join(', ')];
+    });
+    await printReport('Relatório de ocorrências', 'Total de registros: ' + numberFormat.format(rows.length),
+      content, true, 'Filtros: ' + (active.join(' · ') || 'Sem filtros'));
     notice('export-occurrences-status');
   } catch (error) {
     notice('export-occurrences-status', error.message || 'Não foi possível exportar o PDF.', true);

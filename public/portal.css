@@ -2024,8 +2024,29 @@ button.small-btn {
 
 #print-report { display: none; }
 
-@page geiot-list { size: A4 landscape; margin: 12mm; }
-@page geiot-occurrence { size: A4 portrait; margin: 12mm; }
+@page {
+  @bottom-left {
+    content: "GEIOT — Gerência de Integração da Operação de Tráfego | Prefeitura de Belo Horizonte\A Desenvolvido por Caio Henriques de O. L. Cordeiro\A https://geiot-sistemas.vercel.app/";
+    white-space: pre;
+    font: 6.5pt/1.45 Arial, sans-serif;
+    color: #52627a;
+    background: #f6f8fa;
+    padding-left: 2mm;
+    text-align: left;
+    vertical-align: middle;
+  }
+  @bottom-right {
+    content: "Página " counter(page);
+    font: 6.5pt Arial, sans-serif;
+    color: #52627a;
+    background: #f6f8fa;
+    padding-right: 2mm;
+    text-align: right;
+    vertical-align: middle;
+  }
+}
+@page geiot-list { size: A4 landscape; margin: 5mm 7mm 16mm; }
+@page geiot-occurrence { size: A4 portrait; margin: 7mm 9mm 16mm; }
 
 @media print {
   body.printing-report { display: block; min-height: 0; background: #fff; }
@@ -2033,23 +2054,80 @@ button.small-btn {
   body.printing-report dialog::backdrop { display: none; }
   body.printing-report > #print-report {
     display: block;
-    font-size: 10pt;
+    font: 10pt Arial, sans-serif;
     color: #0f172a;
     page: geiot-occurrence;
     print-color-adjust: exact;
   }
   body.printing-report > #print-report.print-list { page: geiot-list; font-size: 8pt; }
-  #print-report header { border-bottom: 1px solid #b6c3d3; margin-bottom: 8pt; }
-  #print-report header img { width: 45mm; height: auto; }
-  #print-report h1 { margin: 6pt 0 3pt; font-size: 15pt; }
-  #print-report header p { margin: 0 0 6pt; }
+  #print-report .report-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 55mm;
+    align-items: start;
+    gap: 5mm;
+    padding-bottom: 4mm;
+    margin-bottom: 3mm;
+    border-bottom: .35pt solid #cbd5e1;
+  }
+  #print-report .report-header img { justify-self: end; width: 52mm; height: auto; margin-top: 1mm; }
+  #print-report .report-header h1 { margin: 0; font-size: 11.5pt; line-height: 1.25; font-weight: 700; }
+  #print-report .report-subtitle { margin: 1.5mm 0 0; font-size: 8.5pt; color: #334155; }
+  #print-report .report-metadata { margin: 3mm 0 0; font-size: 7.25pt; line-height: 1.35; color: #52627a; overflow-wrap: anywhere; }
   #print-report table { width: 100%; border-collapse: collapse; table-layout: fixed; }
   #print-report thead { display: table-header-group; }
   #print-report tr { break-inside: avoid; }
   #print-report th,
-  #print-report td { padding: 3pt; white-space: normal; overflow-wrap: anywhere; text-align: left; font-size: 8pt; }
-  #print-report th { background: #eef2f6; }
+  #print-report td {
+    padding: 1.35mm 1.05mm;
+    border: 0;
+    color: #162237;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    vertical-align: middle;
+    text-align: center;
+    font-size: 7pt;
+    line-height: 1.2;
+  }
+  #print-report th { background: #1e293b; color: #fff; text-transform: uppercase; font-weight: 700; }
+  #print-report td:nth-child(2) { font-weight: 700; }
+  #print-report td:nth-child(7) { text-align: left; }
+  #print-report tbody tr:nth-child(even) { background: #f6f8fa; }
   #print-report .occurrence-fields { display: block; }
   #print-report .occurrence-detail-section { margin-bottom: 8pt; border-radius: 0; overflow: visible; }
   #print-report .occurrence-detail-section h3 { break-after: avoid; }
+  #print-report .report-appendix { break-before: page; }
+  #print-report .report-appendix h2 { margin: 1mm 0 4mm; font-size: 12pt; }
+  #print-report .report-chart { margin-bottom: 5mm; }
+  #print-report .report-chart h3 {
+    margin: 0 0 1.5mm;
+    padding: 1.5mm 2mm;
+    background: #eef2f6;
+    border-bottom: .35pt solid #cbd5e1;
+    break-after: avoid;
+    font-size: 9pt;
+  }
+  #print-report .report-bar-row {
+    display: grid;
+    grid-template-columns: minmax(43mm, 28%) 1fr 12mm;
+    align-items: center;
+    gap: 3mm;
+    min-height: 5mm;
+    break-inside: avoid;
+    padding: .6mm 2mm;
+    border-bottom: .3pt solid #edf1f5;
+    overflow-wrap: anywhere;
+  }
+  #print-report .report-bar-row strong { text-align: right; }
+  #print-report .report-bar-track,
+  #print-report .report-bar { display: block; height: 2.25mm; border-radius: 1mm; }
+  #print-report .report-bar-track { background: #edf1f5; }
+  #print-report .report-proportion { break-inside: avoid; }
+  #print-report .report-proportion-body { display: flex; align-items: center; gap: 6mm; padding: 2mm; }
+  #print-report .report-donut { width: 27mm; height: 27mm; }
+  #print-report .report-donut text { fill: #0f172a; font-size: 15px; font-weight: 700; }
+  #print-report .report-proportion-legend { min-width: 62mm; }
+  #print-report .report-proportion-legend > div { display: flex; align-items: center; gap: 2mm; margin-bottom: 2mm; }
+  #print-report .report-proportion-legend strong { margin-left: auto; }
+  #print-report .report-swatch { width: 2.5mm; height: 2.5mm; border-radius: 50%; }
+  #print-report .report-chart-note { color: #52627a; margin: 0 2mm; }
 }
