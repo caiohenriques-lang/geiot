@@ -29,9 +29,15 @@ const formatYmd = (ymd) => (ymd ? dayFormat.format(new Date(ymd + 'T00:00:00Z'))
 
 const VERSIONS = [
   {
-    version: 'v0.3.2',
+    version: 'v0.3.3',
     date: '04/12/2026',
     isLatest: true,
+    tag: 'Gráficos na primeira página do PDF',
+    changes: ['Quatro gráficos em uma grade de duas por duas no A4 horizontal, com a lista a partir da segunda página.']
+  },
+  {
+    version: 'v0.3.2',
+    date: '04/12/2026',
     tag: 'PDF institucional com os quatro gráficos',
     changes: ['Relatório de ocorrências no padrão GEAPI FE, com filtros, paginação e gráficos do mesmo recorte.']
   },
@@ -366,9 +372,9 @@ byId('export-occurrences').addEventListener('click', async (event) => {
       return;
     }
     const content = document.createElement('div');
-    content.append(reportTable(occurrenceColumns.map(([, label]) => label),
-      rows.map((record) => occurrenceColumns.map(([key]) => occurrenceValue(key, record[key])))),
-      reportCharts(charts || {}));
+    content.append(reportCharts(charts || {}),
+      reportTable(occurrenceColumns.map(([, label]) => label),
+        rows.map((record) => occurrenceColumns.map(([key]) => occurrenceValue(key, record[key])))));
     const params = new URLSearchParams(query);
     const filterLabels = {
       busca: 'Busca', dataInicio: 'Data inicial', dataFim: 'Data final', tipo: 'Tipo', subtipo: 'Subtipo',

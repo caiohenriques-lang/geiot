@@ -2072,7 +2072,13 @@ button.small-btn {
   #print-report .report-header img { justify-self: end; width: 52mm; height: auto; margin-top: 1mm; }
   #print-report .report-header h1 { margin: 0; font-size: 11.5pt; line-height: 1.25; font-weight: 700; }
   #print-report .report-subtitle { margin: 1.5mm 0 0; font-size: 8.5pt; color: #334155; }
-  #print-report .report-metadata { margin: 3mm 0 0; font-size: 7.25pt; line-height: 1.35; color: #52627a; overflow-wrap: anywhere; }
+  #print-report .report-metadata {
+    margin: 3mm 0 0;
+    font-size: 7.25pt;
+    line-height: 1.35;
+    color: #52627a;
+    overflow-wrap: anywhere;
+  }
   #print-report table { width: 100%; border-collapse: collapse; table-layout: fixed; }
   #print-report thead { display: table-header-group; }
   #print-report tr { break-inside: avoid; }
@@ -2095,9 +2101,28 @@ button.small-btn {
   #print-report .occurrence-fields { display: block; }
   #print-report .occurrence-detail-section { margin-bottom: 8pt; border-radius: 0; overflow: visible; }
   #print-report .occurrence-detail-section h3 { break-after: avoid; }
-  #print-report .report-appendix { break-before: page; }
-  #print-report .report-appendix h2 { margin: 1mm 0 4mm; font-size: 12pt; }
-  #print-report .report-chart { margin-bottom: 5mm; }
+  #print-report .report-cover {
+    display: flow-root;
+    height: 186mm;
+    break-after: page;
+    overflow: hidden;
+  }
+  #print-report .report-charts-summary h2 { margin: 1mm 0 3mm; font-size: 12pt; }
+  #print-report .report-charts-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    gap: 4mm;
+    height: 146mm;
+  }
+  #print-report .report-chart {
+    min-width: 0;
+    min-height: 0;
+    margin: 0;
+    border: .35pt solid #cbd5e1;
+    border-radius: 2mm;
+    overflow: hidden;
+  }
   #print-report .report-chart h3 {
     margin: 0 0 1.5mm;
     padding: 1.5mm 2mm;
@@ -2108,24 +2133,33 @@ button.small-btn {
   }
   #print-report .report-bar-row {
     display: grid;
-    grid-template-columns: minmax(43mm, 28%) 1fr 12mm;
+    grid-template-columns: minmax(0, 52%) minmax(0, 1fr) 12mm;
     align-items: center;
-    gap: 3mm;
-    min-height: 5mm;
+    gap: 2mm;
+    height: 5.85mm;
+    overflow: hidden;
     break-inside: avoid;
-    padding: .6mm 2mm;
+    padding: .2mm 2mm;
     border-bottom: .3pt solid #edf1f5;
     overflow-wrap: anywhere;
+  }
+  #print-report .report-bar-label {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    line-height: 1.1;
+    font-size: 7pt;
   }
   #print-report .report-bar-row strong { text-align: right; }
   #print-report .report-bar-track,
   #print-report .report-bar { display: block; height: 2.25mm; border-radius: 1mm; }
   #print-report .report-bar-track { background: #edf1f5; }
   #print-report .report-proportion { break-inside: avoid; }
-  #print-report .report-proportion-body { display: flex; align-items: center; gap: 6mm; padding: 2mm; }
-  #print-report .report-donut { width: 27mm; height: 27mm; }
+  #print-report .report-proportion-body { display: flex; align-items: center; gap: 7mm; padding: 4mm; }
+  #print-report .report-donut { width: 42mm; height: 42mm; flex: none; }
   #print-report .report-donut text { fill: #0f172a; font-size: 15px; font-weight: 700; }
-  #print-report .report-proportion-legend { min-width: 62mm; }
+  #print-report .report-proportion-legend { min-width: 0; flex: 1; }
   #print-report .report-proportion-legend > div { display: flex; align-items: center; gap: 2mm; margin-bottom: 2mm; }
   #print-report .report-proportion-legend strong { margin-left: auto; }
   #print-report .report-swatch { width: 2.5mm; height: 2.5mm; border-radius: 50%; }

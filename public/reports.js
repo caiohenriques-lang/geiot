@@ -72,15 +72,23 @@ function barChart(title, values, color) {
     section.append(element('p', null, 'Nenhum dado neste recorte.'));
     return section;
   }
-  const maximum = Math.max(...values.map((item) => item.total), 1);
-  for (const item of values) {
+  const limit = 8;
+  const shown = values.slice(0, limit);
+  if (values.length > limit) {
+    shown.push({
+      label: 'Demais categorias (' + reportNumber.format(values.length - limit) + ')',
+      total: values.slice(limit).reduce((sum, item) => sum + Number(item.total), 0)
+    });
+  }
+  const maximum = Math.max(...shown.map((item) => item.total), 1);
+  for (const item of shown) {
     const row = element('div', 'report-bar-row');
     const track = element('span', 'report-bar-track');
     const bar = element('span', 'report-bar');
     bar.style.width = (100 * item.total / maximum) + '%';
     bar.style.backgroundColor = color;
     track.append(bar);
-    row.append(element('span', null, item.label || item.valor),
+    row.append(element('span', 'report-bar-label', item.label || item.valor),
       track, element('strong', null, reportNumber.format(item.total)));
     section.append(row);
   }
@@ -135,13 +143,16 @@ function proportionChart(proportion) {
 }
 
 export function reportCharts(charts) {
-  const appendix = element('section', 'report-appendix');
-  appendix.append(element('h2', null, 'Indicadores das ocorrências'),
+  const summary = element('section', 'report-charts-summary');
+  const grid = element('div', 'report-charts-grid');
+  grid.append(
     barChart('Ocorrências por tipo', charts.porTipo || [], '#93b4dc'),
     barChart('Ocorrências por motivo de fechamento', charts.porMotivo || [], '#8fc6bd'),
     barChart('Ocorrências por subtipo', charts.porSubtipo || [], '#b7ade1'),
-    proportionChart(charts.proporcao || {}));
-  return appendix;
+    proportionChart(charts.proporcao || {})
+  );
+  summary.append(element('h2', null, 'Indicadores das ocorrências'), grid);
+  return summary;
 }
 
 export async function printReport(title, subtitle, content, landscape = false, metadata = '') {
@@ -153,14 +164,21 @@ export async function printReport(title, subtitle, content, landscape = false, m
   logo.src = '/logo_pbh_bhtrans.png';
   logo.alt = 'BHTRANS e Prefeitura de Belo Horizonte';
   const labels = element('div');
+  const filterSummary = metadata.length > 300 ? metadata.slice(0, 299) + '…' : metadata;
   labels.append(
     element('h1', null, 'GERÊNCIA DE INTEGRAÇÃO DA OPERAÇÃO DE TRÁFEGO - GEIOT'),
     element('p', 'report-subtitle', 'Sistema de Gerenciamento Operacional — ' + title),
-    element('p', 'report-metadata', [subtitle, 'Exportado em: ' + reportTime.format(new Date()), metadata].filter(Boolean).join(' | '))
+    element('p', 'report-metadata', [subtitle, 'Exportado em: ' + reportTime.format(new Date()), filterSummary].filter(Boolean).join(' | '))
   );
   header.append(labels, logo);
   report.classList.toggle('print-list', landscape);
-  report.replaceChildren(header, content);
+  if (landscape) {
+    const cover = element('div', 'report-cover');
+    cover.append(header, content.firstElementChild);
+    report.replaceChildren(cover, content);
+  } else {
+    report.replaceChildren(header, content);
+  }
   document.title = title + ' — GEIOT';
   document.body.classList.add('printing-report');
 
