@@ -277,12 +277,15 @@ main {
   display: grid;
   grid-template-columns: minmax(0, 65fr) minmax(0, 35fr);
   gap: .75rem;
-  align-items: start;
+  align-items: stretch;
   margin-bottom: .75rem;
 }
 
 /* Filtros */
 .filters-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
   padding: .75rem .875rem;
   margin-bottom: 0;
   min-width: 0;
@@ -688,8 +691,10 @@ main {
 
 /* Proporção Finalizado vs Em aberto */
 .proportion-chart {
+  flex: 1;
   display: flex;
   flex-direction: column;
+  justify-content: space-between;
   gap: .5rem;
 }
 
@@ -698,6 +703,7 @@ main {
   align-items: center;
   gap: .875rem;
   flex-wrap: wrap;
+  margin-block: auto;
 }
 
 .donut-svg {
@@ -716,6 +722,7 @@ main {
 }
 
 .proportion-card {
+  height: 100%;
   min-width: 0;
 }
 
@@ -892,7 +899,7 @@ th {
 
 #recent table {
   width: 100%;
-  min-width: 56rem;
+  min-width: 50rem;
   background: #ffffff;
   text-align: center;
   font-size: 12px;
@@ -1551,6 +1558,21 @@ button.small-btn {
 @media (max-width: 960px) {
   .top-dashboard-row {
     grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .filters-card,
+  .proportion-card {
+    height: auto;
+  }
+
+  .proportion-chart {
+    flex: initial;
+    justify-content: flex-start;
+  }
+
+  .proportion-layout {
+    margin-block: 0;
   }
 
   .charts-grid {

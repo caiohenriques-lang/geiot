@@ -3,9 +3,9 @@ import { readFileSync } from 'node:fs';
 
 const packageVersion = (() => {
   try {
-    return JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version || '0.2.2';
+    return JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version || '0.2.3';
   } catch {
-    return '0.2.2';
+    return '0.2.3';
   }
 })();
 
@@ -94,9 +94,9 @@ function parsePainelParams(query = {}) {
   }
 
   const paginaRaw = Number.parseInt(String(query.pagina ?? '1'), 10);
-  const tamanhoRaw = Number.parseInt(String(query.tamanho ?? '25'), 10);
+  const tamanhoRaw = Number.parseInt(String(query.tamanho ?? '15'), 10);
   const pagina = Number.isFinite(paginaRaw) && paginaRaw >= 1 ? paginaRaw : 1;
-  const tamanho = Number.isFinite(tamanhoRaw) ? Math.min(100, Math.max(1, tamanhoRaw)) : 25;
+  const tamanho = Number.isFinite(tamanhoRaw) ? Math.min(100, Math.max(1, tamanhoRaw)) : 15;
 
   return {
     dataInicio: dataInicio || null,
@@ -496,7 +496,7 @@ function memoryDatabase(acao, entrada = {}) {
 
     filtradas.sort((a, b) => compareOcorrencias(a, b, ordem, direcao));
 
-    const tamanhoPagina = Math.min(100, Math.max(1, Number(entrada.tamanho) || 25));
+    const tamanhoPagina = Math.min(100, Math.max(1, Number(entrada.tamanho) || 15));
     const totalFiltrado = filtradas.length;
     const totalPaginas = Math.max(1, Math.ceil(totalFiltrado / tamanhoPagina));
     const pagina = Math.min(Math.max(1, Number(entrada.pagina) || 1), totalPaginas);

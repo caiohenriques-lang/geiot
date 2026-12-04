@@ -28,9 +28,18 @@ const formatYmd = (ymd) => (ymd ? dayFormat.format(new Date(ymd + 'T00:00:00Z'))
 
 const VERSIONS = [
   {
-    version: 'v0.2.2',
+    version: 'v0.2.3',
     date: '04/12/2026',
     isLatest: true,
+    tag: 'Painel alinhado e tabela compacta',
+    changes: [
+      'Cartões de filtros e proporção com a mesma altura no desktop.',
+      'Tabela com 15 ocorrências por página e Usuário acionador visível.'
+    ]
+  },
+  {
+    version: 'v0.2.2',
+    date: '04/12/2026',
     tag: 'Busca por OID, painel compacto e ordenação',
     changes: [
       'Pesquisa por OID e ordenação por coluna antes da paginação.',
@@ -188,7 +197,7 @@ function buildPanelQuery() {
   params.set('ordem', filters.ordem);
   params.set('direcao', filters.direcao);
   params.set('pagina', String(filters.pagina));
-  params.set('tamanho', '25');
+  params.set('tamanho', '15');
   const qs = params.toString();
   return qs ? '?' + qs : '';
 }
@@ -720,7 +729,7 @@ function renderOccurrencesTable(result) {
   const totalFiltrado = Number(result.totalFiltrado ?? totalBase);
   const rows = result.ocorrencias || [];
   const pagina = Number(result.pagina || 1);
-  const tamanhoPagina = Number(result.tamanhoPagina || 25);
+  const tamanhoPagina = Number(result.tamanhoPagina || 15);
   const totalPaginas = Number(result.totalPaginas || 1);
 
   renderSortHeaders();
@@ -755,7 +764,6 @@ function renderOccurrencesTable(result) {
     record.status,
     record.area,
     record.motivo,
-    record.criador,
     record.acionador
   ]));
 
