@@ -4,7 +4,7 @@ Portal da Gerência de Integração da Operação de Tráfego da BHTRANS.
 
 ## Configuração
 
-1. Execute `supabase/001_portal.sql` uma vez no SQL Editor do projeto Supabase.
+1. Execute `supabase/001_portal.sql` e, em seguida, `supabase/002_indicadores.sql` no SQL Editor do projeto Supabase.
 2. No projeto Vercel, conecte o repositório, use o diretório raiz e selecione o preset **Other**. O `vercel.json` aponta a publicação estática para `public` e define a função em `api`.
 3. Configure estas variáveis no ambiente Vercel antes de publicar:
 
@@ -25,7 +25,11 @@ O portal lê o XLS original no navegador e transmite as 19 colunas em lotes para
 
 A prévia mostra cadastros, alterações, transições de status e divergências. Uma exportação antiga pode trazer OIDs novos. Para OIDs já existentes, prevalece a exportação mais recente. Um conflito de conteúdo no mesmo instante de exportação exige conferência antes de confirmar. A confirmação é transacional e os OIDs ausentes do arquivo permanecem na base.
 
-A consulta pública retorna o total, a data da última importação e uma projeção das 25 ocorrências mais recentes. A projeção atual inclui número, data de criação, status, tipo, usuário criador e acionador. Descrições, históricos e demais campos ficam na base restrita. Os campos públicos são definidos pela ação `painel` da função SQL.
+A consulta pública retorna o total na base, o total filtrado, a data da última importação, as opções de filtro, as agregações dos quatro gráficos e a página solicitada da tabela de ocorrências. Os campos públicos desta etapa são `#`, data de criação, tipo, subtipo, status, área de atuação, motivo de fechamento, usuário criador e usuário acionador. Descrições, históricos e demais campos permanecem na base restrita.
+
+## Versão 0.2.0
+
+Navegação e rodapé no padrão visual GEAPI FE com modal de controle de versões, botão Atualizar, filtros automáticos (período em Belo Horizonte, tipo, subtipo dependente do tipo, status em múltipla seleção, área de atuação e motivo de fechamento), quatro gráficos interativos acionáveis por clique e teclado, tabela paginada com as 9 colunas públicas e filtragem/agregação integral via `supabase/002_indicadores.sql`.
 
 ## Versão 0.1.3
 

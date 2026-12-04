@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#26282b">
   <title>Portal GEIOT | BHTRANS</title>
-  <link rel="icon" href="/favicon.ico?v=0.1.2" sizes="16x16 32x32 48x48 64x64">
+  <link rel="icon" href="/favicon.ico?v=0.2.0" sizes="16x16 32x32 48x48 64x64">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/geiot-app-192.png">
   <link rel="stylesheet" href="/portal.css">
@@ -16,7 +16,7 @@
   <header class="masthead">
     <div class="wrap header-inner">
       <div class="header-brand">
-        <img class="geiot-logo" src="/logo-geiot.webp" alt="" width="64" height="64">
+        <img class="geiot-logo" src="/logo-geiot.webp" alt="Identidade visual GEIOT" width="64" height="64">
         <div>
           <h1>GERÊNCIA DE INTEGRAÇÃO DA OPERAÇÃO DE TRÁFEGO - GEIOT</h1>
           <p class="subtitle">Portal GEIOT</p>
@@ -26,35 +26,224 @@
       <img class="institutional-logo" src="/logo_pbh_bhtrans.png" alt="BHTRANS e Prefeitura de Belo Horizonte">
     </div>
   </header>
-  <nav aria-label="Módulos">
-    <div class="wrap tabs">
-      <a href="#indicadores" id="tab-indicadores">Indicadores</a>
-      <a href="#envio" id="tab-envio">Envio de XLS</a>
+
+  <div class="nav-shell">
+    <div class="wrap nav-wrap">
+      <nav class="nav-bar" aria-label="Módulos">
+        <a href="#indicadores" id="tab-indicadores" class="nav-tab" aria-current="page">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 3v18h18"></path>
+            <path d="M18 17V9"></path>
+            <path d="M13 17V5"></path>
+            <path d="M8 17v-3"></path>
+          </svg>
+          <span class="nav-label">Indicadores</span>
+        </a>
+        <a href="#envio" id="tab-envio" class="nav-tab nav-tab-restricted">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="17 8 12 3 7 8"></polyline>
+            <line x1="12" y1="3" x2="12" y2="15"></line>
+          </svg>
+          <span class="nav-label">Envio de XLS</span>
+          <span id="envio-lock" class="nav-lock" title="Área protegida por senha" aria-label="Sessão bloqueada">
+            <svg id="envio-lock-closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+            </svg>
+            <svg id="envio-lock-open" hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+              <path d="M7 11V7a5 5 0 0 1 9.9-1"></path>
+            </svg>
+          </span>
+        </a>
+      </nav>
     </div>
-  </nav>
+  </div>
+
   <main class="wrap">
     <section id="indicadores">
-      <h2>Indicadores</h2>
-      <p id="panel-status" role="status">Carregando indicadores…</p>
-      <div id="metrics" class="metrics" hidden>
-        <article class="card"><span>Ocorrências na base</span><strong id="total"></strong></article>
-        <article class="card"><span>Última importação</span><strong id="updated"></strong></article>
+      <div class="section-head">
+        <h2>Indicadores</h2>
+        <p id="panel-status" class="status-msg" role="status" aria-live="polite">Carregando indicadores…</p>
       </div>
-      <section id="recent" class="card table-card" hidden>
-        <h3>Ocorrências recentes</h3>
-        <div class="scroll">
-          <table><thead><tr><th>Nº</th><th>Data de criação</th><th>Status</th><th>Tipo</th><th>Usuário criador</th><th>Usuário acionador</th></tr></thead><tbody id="occurrences"></tbody></table>
+
+      <div id="panel-error" class="card error-banner" role="alert" hidden>
+        <p id="panel-error-text"></p>
+        <button id="panel-retry" type="button" class="secondary">Tentar novamente</button>
+      </div>
+
+      <section id="filters-card" class="card filters-card" aria-label="Filtros do painel" hidden>
+        <div class="filters-head">
+          <div>
+            <h3>Filtros do painel</h3>
+            <p class="filters-hint">As alterações são aplicadas automaticamente.</p>
+          </div>
+          <button id="clear-filters" type="button" class="secondary small-btn" disabled>Limpar filtros</button>
+        </div>
+
+        <div class="filters-grid">
+          <div class="filter-group filter-period">
+            <span class="filter-group-label">Período (Data de criação — Belo Horizonte)</span>
+            <div class="date-pair">
+              <label>
+                <span>Data inicial</span>
+                <input id="filter-date-start" type="date" min="2026-01-01">
+              </label>
+              <label>
+                <span>Data final</span>
+                <input id="filter-date-end" type="date" min="2026-01-01">
+              </label>
+            </div>
+            <p class="field-rule">Com duas datas: intervalo inclusivo. Com uma data: consulta o dia inteiro. Com ambas vazias: todo o período.</p>
+            <p id="filter-date-error" class="field-error" role="alert" hidden></p>
+          </div>
+
+          <label class="filter-group">
+            <span>Tipo de ocorrência</span>
+            <select id="filter-tipo">
+              <option value="">Todos os tipos</option>
+            </select>
+          </label>
+
+          <label class="filter-group">
+            <span>Subtipo de ocorrência</span>
+            <select id="filter-subtipo">
+              <option value="">Todos os subtipos</option>
+            </select>
+          </label>
+
+          <label class="filter-group">
+            <span>Área de atuação</span>
+            <select id="filter-area">
+              <option value="">Todas as áreas</option>
+            </select>
+          </label>
+
+          <label class="filter-group">
+            <span>Motivo de fechamento</span>
+            <select id="filter-motivo">
+              <option value="">Todos os motivos</option>
+            </select>
+          </label>
+
+          <fieldset class="filter-group filter-status-group">
+            <legend>Status (sem seleção inclui todos)</legend>
+            <div id="filter-status-list" class="checkbox-list"></div>
+          </fieldset>
+        </div>
+
+        <div id="active-filters" class="active-filters" hidden>
+          <span class="active-filters-label">Filtros ativos:</span>
+          <div id="active-chips" class="chips-wrap"></div>
         </div>
       </section>
+
+      <section id="charts-grid" class="charts-grid" aria-label="Gráficos interativos" hidden>
+        <article class="card chart-card">
+          <div class="chart-head">
+            <h3>Ocorrências por tipo</h3>
+            <span class="chart-hint">Clique para filtrar</span>
+          </div>
+          <div id="chart-tipo" class="bar-chart"></div>
+        </article>
+
+        <article class="card chart-card">
+          <div class="chart-head">
+            <h3>Ocorrências por motivo de fechamento</h3>
+            <span class="chart-hint">Clique para filtrar</span>
+          </div>
+          <div id="chart-motivo" class="bar-chart"></div>
+        </article>
+
+        <article class="card chart-card">
+          <div class="chart-head">
+            <h3>Ocorrências por subtipo</h3>
+            <span class="chart-hint">Clique para filtrar</span>
+          </div>
+          <div id="chart-subtipo" class="bar-chart"></div>
+        </article>
+
+        <article class="card chart-card">
+          <div class="chart-head">
+            <h3>Finalizado vs. Em aberto</h3>
+            <span class="chart-hint">Clique para filtrar</span>
+          </div>
+          <div id="chart-proporcao" class="proportion-chart"></div>
+        </article>
+      </section>
+
+      <section id="recent" class="card table-card" hidden>
+        <div class="table-head">
+          <div>
+            <h3>Ocorrências</h3>
+            <p id="results-summary" class="table-summary"></p>
+          </div>
+          <span id="table-loading-badge" class="loading-pill" hidden>Atualizando…</span>
+        </div>
+
+        <p id="table-empty" class="empty-state" hidden></p>
+
+        <div id="table-scroll" class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Data de criação</th>
+                <th>Tipo</th>
+                <th>Subtipo</th>
+                <th>Status</th>
+                <th>Área de atuação</th>
+                <th>Motivo de fechamento</th>
+                <th>Usuário criador</th>
+                <th>Usuário acionador</th>
+              </tr>
+            </thead>
+            <tbody id="occurrences"></tbody>
+          </table>
+        </div>
+
+        <div id="pagination" class="pagination" hidden>
+          <p id="pagination-range" class="pagination-range"></p>
+          <div class="pagination-controls">
+            <button id="page-first" type="button" class="secondary small-btn">Primeira</button>
+            <button id="page-prev" type="button" class="secondary small-btn">Anterior</button>
+            <span id="page-info" class="page-info"></span>
+            <button id="page-next" type="button" class="secondary small-btn">Próxima</button>
+            <button id="page-last" type="button" class="secondary small-btn">Última</button>
+          </div>
+        </div>
+
+        <p id="table-meta-line" class="table-meta-line">
+          <span>Ocorrências na base: <strong id="total">0</strong></span>
+          <span aria-hidden="true">·</span>
+          <span>Ocorrências filtradas: <strong id="total-filtered">0</strong></span>
+          <span aria-hidden="true">·</span>
+          <span>Última importação: <strong id="updated">—</strong></span>
+        </p>
+      </section>
     </section>
+
     <section id="envio" hidden>
       <h2>Envio de XLS</h2>
-      <p id="admin-status" role="status" aria-live="polite"></p>
-      <form id="login" class="card form-card" hidden>
-        <h3>Acesso à gestão</h3>
+      <p id="admin-status" class="status-msg" role="status" aria-live="polite"></p>
+      <form id="login" class="card form-card auth-card" hidden>
+        <div class="auth-card-head">
+          <span class="auth-badge" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+            </svg>
+          </span>
+          <div>
+            <h3>Acesso à gestão</h3>
+            <p class="auth-sub">Informe a senha compartilhada para enviar relatórios e confirmar importações.</p>
+          </div>
+        </div>
         <label>Senha <input name="senha" type="password" required autocomplete="current-password"></label>
-        <button>Entrar</button>
+        <button type="submit">Entrar</button>
       </form>
+
       <div id="admin" hidden>
         <form id="upload" class="card form-card">
           <h3>Relatório de ocorrências</h3>
@@ -62,14 +251,14 @@
           <label>Data e hora da exportação (Belo Horizonte)
             <input type="datetime-local" name="exportado" min="2026-01-01T00:00" step="1" required>
           </label>
-          <button>Comparar com a base</button>
+          <button type="submit">Comparar com a base</button>
         </form>
         <section id="preview" class="card form-card" hidden>
           <h3>Prévia da importação</h3>
           <dl id="comparison" class="comparison"></dl>
           <div class="actions">
-            <button id="refresh" class="secondary">Recalcular prévia</button>
-            <button id="apply">Confirmar importação</button>
+            <button id="refresh" type="button" class="secondary">Recalcular prévia</button>
+            <button id="apply" type="button">Confirmar importação</button>
           </div>
         </section>
         <section class="card table-card">
@@ -79,15 +268,78 @@
             <table><thead><tr><th>Arquivo</th><th>Exportação</th><th>Importação</th><th>Novos</th><th>Alterados</th></tr></thead><tbody id="history"></tbody></table>
           </div>
         </section>
-        <button id="logout" class="secondary">Sair da gestão</button>
+        <button id="logout" type="button" class="secondary">Sair da gestão</button>
       </div>
     </section>
   </main>
-  <footer>
+
+  <footer class="site-footer">
     <div class="wrap footer-inner">
-      <span>Desenvolvido por Caio Henriques de O. L. Cordeiro</span>
-      <details><summary>Versão 0.1.3</summary><p>Ícone GEIOT para a tela inicial do celular.</p></details>
+      <div class="footer-left">
+        <strong>GEIOT</strong> — Gerência de Integração da Operação de Tráfego | Prefeitura de Belo Horizonte
+      </div>
+      <div class="footer-right">
+        <div class="footer-actions">
+          <button id="version-btn" type="button" class="footer-pill" title="Controle de Versões GEIOT — Clique para ver o histórico de atualizações">
+            <svg class="footer-icon footer-icon-blue" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="6" y1="3" x2="6" y2="15"></line>
+              <circle cx="18" cy="6" r="3"></circle>
+              <circle cx="6" cy="18" r="3"></circle>
+              <path d="M18 9a9 9 0 0 1-9 9"></path>
+            </svg>
+            <span id="app-version" class="mono-bold">v0.2.0</span>
+            <span class="status-dot" title="Versão mais recente instalada"></span>
+          </button>
+
+          <button id="refresh-panel-btn" type="button" class="footer-pill" title="Recarregar dados do painel mantendo os filtros ativos">
+            <svg id="refresh-panel-icon" class="footer-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"></path>
+              <path d="M21 3v5h-5"></path>
+            </svg>
+            <span>Atualizar</span>
+            <span id="last-query-time" class="query-time"></span>
+          </button>
+        </div>
+        <div class="footer-credit">
+          Desenvolvido por <strong>Caio Henriques de O. L. Cordeiro</strong>
+        </div>
+      </div>
     </div>
   </footer>
+
+  <div id="versions-modal" class="modal-backdrop" hidden>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="versions-modal-title" tabindex="-1">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <span class="modal-icon-badge" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="6" y1="3" x2="6" y2="15"></line>
+              <circle cx="18" cy="6" r="3"></circle>
+              <circle cx="6" cy="18" r="3"></circle>
+              <path d="M18 9a9 9 0 0 1-9 9"></path>
+            </svg>
+          </span>
+          <div>
+            <h3 id="versions-modal-title">
+              Controle de Versões GEIOT
+              <span class="stable-badge">Estável</span>
+            </h3>
+            <p class="modal-subtitle">Histórico de lançamentos e atualizações do sistema</p>
+          </div>
+        </div>
+        <button id="versions-close-x" type="button" class="modal-close-x" aria-label="Fechar controle de versões">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div id="versions-timeline" class="modal-body"></div>
+      <div class="modal-footer">
+        <span>Gerência de Integração da Operação de Tráfego</span>
+        <button id="versions-close-btn" type="button" class="modal-close-btn">Fechar</button>
+      </div>
+    </div>
+  </div>
 </body>
 </html>

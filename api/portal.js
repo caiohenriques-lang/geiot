@@ -1,9 +1,128 @@
-import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+
+const packageVersion = (() => {
+  try {
+    return JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version || '0.2.0';
+  } catch {
+    return '0.2.0';
+  }
+})();
 
 const cookieName = 'geiot_gestao';
 const sessionLength = 4 * 60 * 60;
 const allowedActions = new Set(['iniciar', 'lote', 'previa', 'confirmar', 'historico']);
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
+const fallbackSessionSecret = randomBytes(32).toString('hex');
+
+export const SEM_INFORMACAO = '__SEM_INFORMACAO__';
+
+export function classificarStatus(valor) {
+  if (valor === null || valor === undefined || valor === SEM_INFORMACAO) return 'excluido';
+  const normalizado = String(valor).trim().toLowerCase();
+  if (!normalizado) return 'excluido';
+  if (normalizado === 'finalizado') return 'finalizado';
+  if (normalizado === 'executando') return 'em_aberto';
+  return 'excluido';
+}
+
+function valorDimensao(valor) {
+  const texto = valor === null || valor === undefined ? '' : String(valor).trim();
+  return texto || SEM_INFORMACAO;
+}
+
+function labelDimensao(valor) {
+  return valor === SEM_INFORMACAO ? 'Sem informação' : valor;
+}
+
+function isValidYmd(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(value + 'T00:00:00Z');
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
+function addDaysYmd(ymd, days) {
+  const d = new Date(ymd + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+function parsePainelParams(query = {}) {
+  const cleanText = (val) => {
+    if (typeof val !== 'string') return null;
+    const trimmed = val.trim();
+    if (!trimmed || trimmed.length > 255) return null;
+    return trimmed;
+  };
+
+  const dataInicio = cleanText(query.dataInicio);
+  const dataFim = cleanText(query.dataFim);
+  if (dataInicio && !isValidYmd(dataInicio)) {
+    throw Object.assign(new Error('Data inicial inválida.'), { status: 400 });
+  }
+  if (dataFim && !isValidYmd(dataFim)) {
+    throw Object.assign(new Error('Data final inválida.'), { status: 400 });
+  }
+  if (dataInicio && dataFim && dataInicio > dataFim) {
+    throw Object.assign(new Error('A data inicial não pode ser posterior à data final.'), { status: 400 });
+  }
+
+  const rawStatuses = Array.isArray(query.status)
+    ? query.status
+    : typeof query.status === 'string'
+      ? [query.status]
+      : [];
+  const statuses = Array.from(new Set(rawStatuses.map(cleanText).filter(Boolean)));
+
+  const paginaRaw = Number.parseInt(String(query.pagina ?? '1'), 10);
+  const tamanhoRaw = Number.parseInt(String(query.tamanho ?? '25'), 10);
+  const pagina = Number.isFinite(paginaRaw) && paginaRaw >= 1 ? paginaRaw : 1;
+  const tamanho = Number.isFinite(tamanhoRaw) ? Math.min(100, Math.max(1, tamanhoRaw)) : 25;
+
+  return {
+    dataInicio: dataInicio || null,
+    dataFim: dataFim || null,
+    tipo: cleanText(query.tipo),
+    subtipo: cleanText(query.subtipo),
+    statuses,
+    area: cleanText(query.area),
+    motivo: cleanText(query.motivo),
+    pagina,
+    tamanho
+  };
+}
+
+function isVercelRuntime() {
+  return Boolean(process.env.VERCEL);
+}
+
+function supabaseUrl() {
+  return (process.env.SUPABASE_URL || '').trim();
+}
+
+function supabaseKey() {
+  return (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+}
+
+function hasSupabaseConfig() {
+  return Boolean(supabaseUrl() && supabaseKey());
+}
+
+function missingVercelConfig() {
+  const missing = [];
+  if (!supabaseUrl()) missing.push('SUPABASE_URL');
+  if (!supabaseKey()) missing.push('SUPABASE_SECRET_KEY (ou SUPABASE_SERVICE_ROLE_KEY)');
+  if (!process.env.GEIOT_PASSWORD) missing.push('GEIOT_PASSWORD');
+  if (!process.env.GEIOT_SESSION_SECRET) missing.push('GEIOT_SESSION_SECRET');
+  return missing;
+}
+
+function sessionSecret() {
+  if (isVercelRuntime()) {
+    return process.env.GEIOT_SESSION_SECRET;
+  }
+  return process.env.GEIOT_SESSION_SECRET || fallbackSessionSecret;
+}
 
 function equal(a, b) {
   const hash = (value) => createHash('sha256').update(value).digest();
@@ -11,7 +130,7 @@ function equal(a, b) {
 }
 
 function signature(payload) {
-  return createHmac('sha256', process.env.GEIOT_SESSION_SECRET).update(payload).digest('hex');
+  return createHmac('sha256', sessionSecret()).update(payload).digest('hex');
 }
 
 function signedIn(req) {
@@ -21,17 +140,456 @@ function signedIn(req) {
     Boolean(nonce && mac && equal(mac, signature(expires + '.' + nonce)));
 }
 
-function setSession(res, enabled) {
+function setSession(req, res, enabled) {
   const expires = Date.now() + sessionLength * 1000;
   const payload = expires + '.' + randomBytes(16).toString('hex');
   const value = enabled ? payload + '.' + signature(payload) : '';
-  const secure = process.env.VERCEL ? '; Secure' : '';
-  res.setHeader('Set-Cookie', cookieName + '=' + value + '; Path=/; HttpOnly; SameSite=Strict; Max-Age=' +
-    (enabled ? sessionLength : 0) + secure);
+  const maxAge = enabled ? sessionLength : 0;
+  let cookieAttrs;
+  if (isVercelRuntime()) {
+    cookieAttrs = '; Path=/; HttpOnly; SameSite=Strict; Secure; Max-Age=';
+  } else {
+    const isHttps = Boolean(req.secure || req.headers['x-forwarded-proto'] === 'https');
+    cookieAttrs = isHttps
+      ? '; Path=/; HttpOnly; SameSite=None; Secure; Max-Age='
+      : '; Path=/; HttpOnly; SameSite=Strict; Max-Age=';
+  }
+  res.setHeader('Set-Cookie', cookieName + '=' + value + cookieAttrs + maxAge);
 }
 
-function supabaseKey() {
-  return (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+// Fallback em memória restrito ao desenvolvimento e aos testes locais (nunca usado na Vercel).
+const mem = {
+  importacoes: new Map(),
+  pendentes: new Map(),
+  ocorrencias: new Map(),
+  tentativas: new Map(),
+  versao: 0,
+  seeded: false
+};
+
+function seedDevPreviewData() {
+  if (mem.seeded || isVercelRuntime() || hasSupabaseConfig() || process.env.GEIOT_EMPTY_LOCAL === '1') {
+    return;
+  }
+  mem.seeded = true;
+  const impId = '00000000-0000-4000-8000-000000000001';
+  const exportadoEm = '2026-12-04T08:00:00-03:00';
+  const aplicadoEm = '2026-12-04T08:05:00-03:00';
+
+  const catalog = [
+    { tipo: 'Semafórica', subtipo: 'Semáforo apagado', area: 'Centro', status: 'Finalizado', motivo: 'Equipe atuou no local' },
+    { tipo: 'Semafórica', subtipo: 'Semáforo em amarelo intermitente', area: 'Centro', status: 'Executando', motivo: null },
+    { tipo: 'Semafórica', subtipo: 'Lâmpada queimada', area: 'Barreiro', status: 'Finalizado', motivo: 'Substituição concluída' },
+    { tipo: 'Trânsito', subtipo: 'Acidente com vítima', area: 'Pampulha', status: 'Executando', motivo: null },
+    { tipo: 'Trânsito', subtipo: 'Veículo avariado em via arterial', area: 'Venda Nova', status: 'Finalizado', motivo: 'Via liberada' },
+    { tipo: 'Trânsito', subtipo: 'Congestionamento atípico', area: 'Centro-Sul', status: 'Executando', motivo: null },
+    { tipo: 'Sinalização', subtipo: 'Placa danificada', area: 'Noroeste', status: 'Cancelado', motivo: 'Duplicidade de registro' },
+    { tipo: 'Fiscalização', subtipo: 'Estacionamento irregular', area: 'Leste', status: 'Finalizado', motivo: 'Autuação realizada' },
+    { tipo: 'Fiscalização', subtipo: null, area: null, status: 'Executando', motivo: null },
+    { tipo: null, subtipo: null, area: 'Oeste', status: 'Cancelado', motivo: 'Duplicidade de registro' }
+  ];
+
+  const dates = [
+    '2026-12-01T08:15:00-03:00',
+    '2026-12-01T14:40:00-03:00',
+    '2026-12-02T09:20:00-03:00',
+    '2026-12-02T17:05:00-03:00',
+    '2026-12-03T11:30:00-03:00',
+    '2026-12-04T07:50:00-03:00'
+  ];
+  const criadores = ['operador.geiot', 'cco.bhtrans', 'central.156', 'agente.transito'];
+  const acionadores = ['despacho.centro', 'despacho.norte', null, 'plantao.geiot'];
+
+  for (let i = 1; i <= 32; i++) {
+    const c = catalog[(i - 1) % catalog.length];
+    const dt = dates[(i - 1) % dates.length];
+    const oid = String(2026000 + i);
+    const row = [
+      `2026-${String(i).padStart(4, '0')}`,
+      c.status,
+      c.tipo,
+      c.subtipo,
+      null,
+      c.area,
+      null,
+      null,
+      dt,
+      null,
+      criadores[i % criadores.length],
+      acionadores[i % acionadores.length],
+      null,
+      null,
+      null,
+      c.motivo,
+      null,
+      null,
+      oid
+    ];
+    mem.ocorrencias.set(oid, {
+      oid,
+      dados: row,
+      exportado_em: new Date(exportadoEm).toISOString(),
+      importacao: impId
+    });
+  }
+
+  mem.importacoes.set(impId, {
+    id: impId,
+    arquivo: 'previa_local_geiot.xls',
+    exportado_em: new Date(exportadoEm).toISOString(),
+    total: 32,
+    criado_em: Date.parse(exportadoEm),
+    aplicado_em: new Date(aplicadoEm).toISOString(),
+    resumo: {
+      novos: 32,
+      alterados: 0,
+      status: 0,
+      finalizados: 0,
+      deixaramFinalizado: 0,
+      semAlteracao: 0,
+      antigos: 0,
+      conflitos: 0
+    },
+    versao_previa: 0
+  });
+  mem.versao = 1;
+}
+
+function sortDimEntries(entries) {
+  return entries.sort((a, b) => {
+    const aSem = a.valor === SEM_INFORMACAO;
+    const bSem = b.valor === SEM_INFORMACAO;
+    if (aSem !== bSem) return aSem ? 1 : -1;
+    return a.label.localeCompare(b.label, 'pt-BR');
+  });
+}
+
+function aggregateCounts(items, keyFn) {
+  const map = new Map();
+  for (const item of items) {
+    const val = keyFn(item);
+    map.set(val, (map.get(val) || 0) + 1);
+  }
+  return Array.from(map.entries())
+    .map(([valor, total]) => ({ valor, label: labelDimensao(valor), total }))
+    .sort((a, b) => {
+      if (b.total !== a.total) return b.total - a.total;
+      const aSem = a.valor === SEM_INFORMACAO;
+      const bSem = b.valor === SEM_INFORMACAO;
+      if (aSem !== bSem) return aSem ? 1 : -1;
+      return a.label.localeCompare(b.label, 'pt-BR');
+    });
+}
+
+function memoryDatabase(acao, entrada = {}) {
+  seedDevPreviewData();
+  const now = Date.now();
+
+  if (acao === 'login') {
+    for (const [key, item] of mem.tentativas.entries()) {
+      if (item.inicio < now - 60 * 60 * 1000) mem.tentativas.delete(key);
+    }
+    const origem = String(entrada.origem || '');
+    const existing = mem.tentativas.get(origem);
+    let total = 1;
+    if (existing && existing.inicio >= now - 15 * 60 * 1000) {
+      total = existing.total + 1;
+      existing.total = total;
+    } else {
+      mem.tentativas.set(origem, { inicio: now, total: 1 });
+    }
+    return total <= 10;
+  }
+
+  if (acao === 'painel') {
+    let atualizado = null;
+    for (const imp of mem.importacoes.values()) {
+      if (imp.aplicado_em && (!atualizado || imp.aplicado_em > atualizado)) {
+        atualizado = imp.aplicado_em;
+      }
+    }
+
+    const dIni = entrada.dataInicio || null;
+    const dFim = entrada.dataFim || null;
+    let tsIni = null;
+    let tsFimExcl = null;
+    if (dIni && dFim) {
+      tsIni = Date.parse(dIni + 'T00:00:00-03:00');
+      tsFimExcl = Date.parse(addDaysYmd(dFim, 1) + 'T00:00:00-03:00');
+    } else if (dIni) {
+      tsIni = Date.parse(dIni + 'T00:00:00-03:00');
+      tsFimExcl = Date.parse(addDaysYmd(dIni, 1) + 'T00:00:00-03:00');
+    } else if (dFim) {
+      tsIni = Date.parse(dFim + 'T00:00:00-03:00');
+      tsFimExcl = Date.parse(addDaysYmd(dFim, 1) + 'T00:00:00-03:00');
+    }
+
+    const statusSet = Array.isArray(entrada.statuses) && entrada.statuses.length > 0
+      ? new Set(entrada.statuses)
+      : null;
+
+    const allBase = Array.from(mem.ocorrencias.values()).map((item) => {
+      const statusTrimmed = item.dados[1] === null || item.dados[1] === undefined
+        ? ''
+        : String(item.dados[1]).trim();
+      return {
+        oid: item.oid,
+        numero: item.dados[0],
+        data: item.dados[8],
+        dataTs: item.dados[8] ? Date.parse(item.dados[8]) : NaN,
+        statusRaw: item.dados[1],
+        tipoRaw: item.dados[2],
+        subtipoRaw: item.dados[3],
+        areaRaw: item.dados[5],
+        motivoRaw: item.dados[15],
+        statusVal: statusTrimmed || null,
+        tipoVal: valorDimensao(item.dados[2]),
+        subtipoVal: valorDimensao(item.dados[3]),
+        areaVal: valorDimensao(item.dados[5]),
+        motivoVal: valorDimensao(item.dados[15]),
+        criador: item.dados[10],
+        acionador: item.dados[11]
+      };
+    });
+
+    const tiposSet = new Set();
+    const subtiposSet = new Set();
+    const subtiposPorTipoMap = new Map();
+    const statusesSet = new Set();
+    const areasSet = new Set();
+    const motivosSet = new Set();
+
+    for (const row of allBase) {
+      tiposSet.add(row.tipoVal);
+      subtiposSet.add(row.subtipoVal);
+      if (!subtiposPorTipoMap.has(row.tipoVal)) subtiposPorTipoMap.set(row.tipoVal, new Set());
+      subtiposPorTipoMap.get(row.tipoVal).add(row.subtipoVal);
+      if (row.statusVal) statusesSet.add(row.statusVal);
+      areasSet.add(row.areaVal);
+      motivosSet.add(row.motivoVal);
+    }
+
+    const subtiposPorTipo = {};
+    for (const [tVal, sSet] of subtiposPorTipoMap.entries()) {
+      subtiposPorTipo[tVal] = sortDimEntries(
+        Array.from(sSet).map((v) => ({ valor: v, label: labelDimensao(v) }))
+      );
+    }
+
+    const filtradas = allBase.filter((row) => {
+      if (tsIni !== null) {
+        if (!Number.isFinite(row.dataTs) || row.dataTs < tsIni || row.dataTs >= tsFimExcl) return false;
+      }
+      if (entrada.tipo && row.tipoVal !== entrada.tipo) return false;
+      if (entrada.subtipo && row.subtipoVal !== entrada.subtipo) return false;
+      if (statusSet && (!row.statusVal || !statusSet.has(row.statusVal))) return false;
+      if (entrada.area && row.areaVal !== entrada.area) return false;
+      if (entrada.motivo && row.motivoVal !== entrada.motivo) return false;
+      return true;
+    });
+
+    filtradas.sort((a, b) => {
+      if (a.data !== b.data) {
+        if (!a.data) return 1;
+        if (!b.data) return -1;
+        return b.data < a.data ? -1 : 1;
+      }
+      return a.oid < b.oid ? -1 : a.oid > b.oid ? 1 : 0;
+    });
+
+    const tamanhoPagina = Math.min(100, Math.max(1, Number(entrada.tamanho) || 25));
+    const totalFiltrado = filtradas.length;
+    const totalPaginas = Math.max(1, Math.ceil(totalFiltrado / tamanhoPagina));
+    const pagina = Math.min(Math.max(1, Number(entrada.pagina) || 1), totalPaginas);
+    const offset = (pagina - 1) * tamanhoPagina;
+
+    const ocorrencias = filtradas.slice(offset, offset + tamanhoPagina).map((item) => ({
+      oid: item.oid,
+      numero: item.numero,
+      data: item.data,
+      tipo: item.tipoRaw,
+      subtipo: item.subtipoRaw,
+      status: item.statusRaw,
+      area: item.areaRaw,
+      motivo: item.motivoRaw,
+      criador: item.criador,
+      acionador: item.acionador
+    }));
+
+    const proporcao = { finalizado: 0, emAberto: 0, excluidos: 0 };
+    for (const row of filtradas) {
+      const cat = classificarStatus(row.statusVal);
+      if (cat === 'finalizado') proporcao.finalizado += 1;
+      else if (cat === 'em_aberto') proporcao.emAberto += 1;
+      else proporcao.excluidos += 1;
+    }
+
+    return {
+      total: allBase.length,
+      totalFiltrado,
+      atualizado,
+      pagina,
+      tamanhoPagina,
+      totalPaginas,
+      ocorrencias,
+      graficos: {
+        porTipo: aggregateCounts(filtradas, (r) => r.tipoVal),
+        porMotivo: aggregateCounts(filtradas, (r) => r.motivoVal),
+        porSubtipo: aggregateCounts(filtradas, (r) => r.subtipoVal),
+        proporcao
+      },
+      opcoes: {
+        tipos: sortDimEntries(Array.from(tiposSet).map((v) => ({ valor: v, label: labelDimensao(v) }))),
+        subtipos: sortDimEntries(Array.from(subtiposSet).map((v) => ({ valor: v, label: labelDimensao(v) }))),
+        subtiposPorTipo,
+        statuses: Array.from(statusesSet)
+          .sort((a, b) => a.localeCompare(b, 'pt-BR'))
+          .map((v) => ({
+            valor: v,
+            label: v,
+            categoria: classificarStatus(v)
+          })),
+        areas: sortDimEntries(Array.from(areasSet).map((v) => ({ valor: v, label: labelDimensao(v) }))),
+        motivos: sortDimEntries(Array.from(motivosSet).map((v) => ({ valor: v, label: labelDimensao(v) })))
+      }
+    };
+  }
+
+  if (acao === 'historico') {
+    return Array.from(mem.importacoes.values())
+      .filter((imp) => imp.aplicado_em !== null)
+      .sort((a, b) => (b.aplicado_em < a.aplicado_em ? -1 : b.aplicado_em > a.aplicado_em ? 1 : 0))
+      .slice(0, 20)
+      .map((imp) => ({
+        arquivo: imp.arquivo,
+        exportado_em: imp.exportado_em,
+        aplicado_em: imp.aplicado_em,
+        resumo: imp.resumo
+      }));
+  }
+
+  if (acao === 'iniciar') {
+    for (const [id, imp] of mem.importacoes.entries()) {
+      if (imp.aplicado_em === null && imp.criado_em < now - 24 * 60 * 60 * 1000) {
+        mem.importacoes.delete(id);
+        mem.pendentes.delete(id);
+      }
+    }
+    const id = randomUUID();
+    mem.importacoes.set(id, {
+      id,
+      arquivo: entrada.arquivo,
+      exportado_em: new Date(entrada.exportado).toISOString(),
+      total: entrada.total,
+      criado_em: now,
+      aplicado_em: null,
+      resumo: null,
+      versao_previa: null
+    });
+    mem.pendentes.set(id, new Map());
+    return { id };
+  }
+
+  const lote = mem.importacoes.get(entrada.id);
+  if (!lote) throw Object.assign(new Error('Importação não encontrada.'), { status: 409 });
+  if (lote.aplicado_em !== null) return lote.resumo;
+
+  const pendentes = mem.pendentes.get(lote.id) || new Map();
+
+  if (acao === 'lote') {
+    if (lote.versao_previa !== null) {
+      throw Object.assign(new Error('A prévia já foi calculada para este envio.'), { status: 409 });
+    }
+    for (const item of entrada.linhas) {
+      const oid = item[18];
+      const existing = pendentes.get(oid);
+      if (!existing) {
+        pendentes.set(oid, item);
+      } else if (JSON.stringify(existing) !== JSON.stringify(item)) {
+        throw Object.assign(new Error('Envio incompleto ou com OIDs duplicados.'), { status: 409 });
+      }
+    }
+    mem.pendentes.set(lote.id, pendentes);
+    if (pendentes.size > lote.total) {
+      throw Object.assign(new Error('O envio excedeu a quantidade de registros informada.'), { status: 409 });
+    }
+    return {};
+  }
+
+  if (acao !== 'previa' && acao !== 'confirmar') {
+    throw Object.assign(new Error('Ação inválida.'), { status: 409 });
+  }
+  if (pendentes.size !== lote.total) {
+    throw Object.assign(new Error('Envio incompleto ou com OIDs duplicados.'), { status: 409 });
+  }
+
+  const revisao = mem.versao;
+  const loteExp = Date.parse(lote.exportado_em);
+  const comparacao = {
+    novos: 0,
+    alterados: 0,
+    status: 0,
+    finalizados: 0,
+    deixaramFinalizado: 0,
+    semAlteracao: 0,
+    antigos: 0,
+    conflitos: 0
+  };
+
+  for (const [oid, dados] of pendentes.entries()) {
+    const atual = mem.ocorrencias.get(oid);
+    if (!atual) {
+      comparacao.novos += 1;
+      continue;
+    }
+    const sameContent = JSON.stringify(dados) === JSON.stringify(atual.dados);
+    if (sameContent) {
+      comparacao.semAlteracao += 1;
+      continue;
+    }
+    const atualExp = Date.parse(atual.exportado_em);
+    if (loteExp > atualExp) {
+      comparacao.alterados += 1;
+      if (dados[1] !== atual.dados[1]) comparacao.status += 1;
+      const pFin = (dados[1] ?? '').trim().toLowerCase() === 'finalizado';
+      const cFin = (atual.dados[1] ?? '').trim().toLowerCase() === 'finalizado';
+      if (pFin && !cFin) comparacao.finalizados += 1;
+      if (cFin && !pFin) comparacao.deixaramFinalizado += 1;
+    } else if (loteExp < atualExp) {
+      comparacao.antigos += 1;
+    } else {
+      comparacao.conflitos += 1;
+    }
+  }
+
+  if (acao === 'previa') {
+    lote.versao_previa = revisao;
+    return comparacao;
+  }
+  if (lote.versao_previa !== revisao) {
+    throw Object.assign(new Error('A base foi atualizada. Recalcule a prévia antes de confirmar.'), { status: 409 });
+  }
+  if (comparacao.conflitos > 0) {
+    throw Object.assign(new Error('Há registros divergentes com a mesma data e hora de exportação.'), { status: 409 });
+  }
+
+  for (const [oid, dados] of pendentes.entries()) {
+    const atual = mem.ocorrencias.get(oid);
+    if (!atual || loteExp > Date.parse(atual.exportado_em)) {
+      mem.ocorrencias.set(oid, {
+        oid,
+        dados,
+        exportado_em: lote.exportado_em,
+        importacao: lote.id
+      });
+    }
+  }
+
+  lote.aplicado_em = new Date().toISOString();
+  lote.resumo = comparacao;
+  mem.pendentes.delete(lote.id);
+  mem.versao += 1;
+  return comparacao;
 }
 
 function databaseError(code, status) {
@@ -48,11 +606,20 @@ function databaseError(code, status) {
 }
 
 async function database(acao, entrada = {}) {
+  if (!hasSupabaseConfig()) {
+    if (isVercelRuntime()) {
+      throw Object.assign(
+        new Error('A conexão com o Supabase ainda precisa ser configurada na Vercel.'),
+        { status: 503 }
+      );
+    }
+    return memoryDatabase(acao, entrada);
+  }
   const key = supabaseKey();
   if (key.startsWith('sb_publishable_')) throw databaseError('CHAVE');
   let url;
   try {
-    url = new URL('/rest/v1/rpc/geiot_portal', process.env.SUPABASE_URL.trim());
+    url = new URL('/rest/v1/rpc/geiot_portal', supabaseUrl());
     if (url.protocol !== 'https:' || url.username || url.password) throw new Error();
   } catch {
     throw databaseError('URL');
@@ -101,39 +668,77 @@ function validInput(action, data) {
       Number.isFinite(Date.parse(row[8])) && row[8].slice(0, 4) >= '2026');
 }
 
+function hasPainel002Schema(data) {
+  return Boolean(
+    data &&
+    typeof data === 'object' &&
+    typeof data.totalFiltrado === 'number' &&
+    typeof data.pagina === 'number' &&
+    typeof data.totalPaginas === 'number' &&
+    Array.isArray(data.ocorrencias) &&
+    data.graficos &&
+    Array.isArray(data.graficos.porTipo) &&
+    Array.isArray(data.graficos.porMotivo) &&
+    Array.isArray(data.graficos.porSubtipo) &&
+    data.graficos.proporcao &&
+    data.opcoes &&
+    Array.isArray(data.opcoes.tipos) &&
+    Array.isArray(data.opcoes.statuses)
+  );
+}
+
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'GET' && req.method !== 'POST') {
     return res.status(405).json({ erro: 'Método inválido.' });
   }
   try {
-    if (!process.env.SUPABASE_URL || !supabaseKey() ||
-        !process.env.GEIOT_PASSWORD || !process.env.GEIOT_SESSION_SECRET) {
-      return res.status(503).json({ erro: 'A conexão com a base do portal ainda precisa ser configurada.' });
+    if (isVercelRuntime()) {
+      const missing = missingVercelConfig();
+      if (missing.length > 0) {
+        return res.status(503).json({
+          erro: 'Configuração de produção ausente na Vercel: ' + missing.join(', ') + '.'
+        });
+      }
     }
+
     if (req.method === 'GET') {
-      if (req.query.sessao === '1') return res.json({ autorizado: signedIn(req) });
-      return res.json(await database('painel'));
+      if (req.query.sessao === '1') {
+        return res.json({ autorizado: signedIn(req), versao: packageVersion });
+      }
+      const params = parsePainelParams(req.query);
+      const data = await database('painel', params);
+      if (!hasPainel002Schema(data)) {
+        throw Object.assign(
+          new Error('A migração supabase/002_indicadores.sql está pendente no Supabase conectado.'),
+          { status: 502, code: 'MIGRACAO_002' }
+        );
+      }
+      return res.json({ ...data, versao: packageVersion });
     }
+    const requestHost = req.headers['x-forwarded-host'] || req.headers.host;
     if (!req.headers['content-type']?.startsWith('application/json') ||
-        (req.headers.origin && new URL(req.headers.origin).host !== req.headers.host)) {
+        (req.headers.origin && new URL(req.headers.origin).host !== requestHost)) {
       return res.status(403).json({ erro: 'Origem ou formato inválido.' });
     }
     const data = req.body ?? {};
     if (data.acao === 'login') {
-      const forwarded = String(req.headers['x-vercel-forwarded-for'] || req.socket.remoteAddress || 'local');
-      const origem = createHmac('sha256', process.env.GEIOT_SESSION_SECRET).update(forwarded).digest('hex');
+      if (!process.env.GEIOT_PASSWORD) {
+        return res.status(503).json({ erro: 'A senha de gestão (GEIOT_PASSWORD) precisa ser configurada no ambiente.' });
+      }
+      const forwarded = String(req.headers['x-vercel-forwarded-for'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'local');
+      const origem = createHmac('sha256', sessionSecret()).update(forwarded).digest('hex');
       if (!(await database('login', { origem }))) {
         return res.status(429).json({ erro: 'Limite de tentativas atingido. Tente novamente em 15 minutos.' });
       }
       if (typeof data.senha !== 'string' || !equal(data.senha, process.env.GEIOT_PASSWORD)) {
         return res.status(401).json({ erro: 'Senha incorreta.' });
       }
-      setSession(res, true);
+      setSession(req, res, true);
       return res.json({ autorizado: true });
     }
     if (data.acao === 'sair') {
-      setSession(res, false);
+      setSession(req, res, false);
       return res.json({ autorizado: false });
     }
     if (!signedIn(req)) return res.status(401).json({ erro: 'Entre na área de gestão.' });
@@ -142,7 +747,9 @@ export default async function handler(req, res) {
     }
     return res.json(await database(data.acao, data));
   } catch (error) {
+    if (error.status === 400) return res.status(400).json({ erro: error.message });
     if (error.status === 409) return res.status(409).json({ erro: error.message });
+    if (error.status === 503) return res.status(503).json({ erro: error.message });
     if (error.status === 502 && error.code) {
       return res.status(502).json({ erro: error.message + ' (' + error.code + ')', codigo: error.code });
     }

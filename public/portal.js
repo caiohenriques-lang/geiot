@@ -1,14 +1,108 @@
 import { parseReport } from './xls.js';
 
 const byId = (id) => document.getElementById(id);
+const SEM_INFORMACAO = '__SEM_INFORMACAO__';
+
 const dateFormat = new Intl.DateTimeFormat('pt-BR', {
-  dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo'
+  dateStyle: 'short',
+  timeStyle: 'short',
+  timeZone: 'America/Sao_Paulo'
+});
+const dayFormat = new Intl.DateTimeFormat('pt-BR', {
+  dateStyle: 'short',
+  timeZone: 'UTC'
+});
+const timeFormat = new Intl.DateTimeFormat('pt-BR', {
+  hour: '2-digit',
+  minute: '2-digit',
+  timeZone: 'America/Sao_Paulo'
 });
 const numberFormat = new Intl.NumberFormat('pt-BR');
-const formatDate = (value) => value ? dateFormat.format(new Date(value)) : '—';
+const percentFormat = new Intl.NumberFormat('pt-BR', {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1
+});
+
+const formatDate = (value) => (value ? dateFormat.format(new Date(value)) : '—');
+const formatYmd = (ymd) => (ymd ? dayFormat.format(new Date(ymd + 'T00:00:00Z')) : '');
+
+const VERSIONS = [
+  {
+    version: 'v0.2.0',
+    date: '04/12/2026',
+    isLatest: true,
+    tag: 'Filtros do Painel, Gráficos Interativos, Tabela Paginada e Identidade GEAPI FE',
+    changes: [
+      'Navegação superior no desktop e barra inferior no celular no padrão visual GEAPI FE, com cadeado de status de sessão no módulo Envio de XLS.',
+      'Rodapé compacto com controle de versões, botão Atualizar com horário da última consulta bem-sucedida e crédito autoral.',
+      'Modal de Controle de Versões GEIOT com histórico verificado, fechamento por Esc e retorno de foco.',
+      'Filtros automáticos por período (horário de Belo Horizonte), tipo, subtipo dependente do tipo, múltiplos status, área de atuação e motivo de fechamento, com chips removíveis.',
+      'Quatro gráficos interativos (tipo, motivo de fechamento, subtipo e proporção Finalizado vs. Em aberto com classificação explícita de status) acionáveis por clique e teclado.',
+      'Tabela paginada com as 9 colunas públicas e filtragem/agregação integral no Supabase pela migração 002_indicadores.sql.'
+    ]
+  },
+  {
+    version: 'v0.1.3',
+    date: '04/12/2026',
+    isLatest: false,
+    tag: 'Ícone GEIOT para Tela Inicial',
+    changes: [
+      'Adição dos ícones PWA 192x192 e 512x512 e configuração para instalação na tela inicial em Android e iOS.'
+    ]
+  },
+  {
+    version: 'v0.1.2',
+    date: '04/12/2026',
+    isLatest: false,
+    tag: 'Identidade Visual GEIOT',
+    changes: [
+      'Aplicação da logomarca GEIOT no cabeçalho institucional e atualização do favicon do portal.'
+    ]
+  },
+  {
+    version: 'v0.1.1',
+    date: '04/12/2026',
+    isLatest: false,
+    tag: 'Compatibilidade Supabase e Diagnóstico',
+    changes: [
+      'Suporte à chave secreta moderna do Supabase (SUPABASE_SECRET_KEY) e diagnóstico detalhado de conexão na Vercel.'
+    ]
+  },
+  {
+    version: 'v0.1.0',
+    date: '04/12/2026',
+    isLatest: false,
+    tag: 'Inicialização do Portal GEIOT',
+    changes: [
+      'Criação do portal com painel inicial, esquema Supabase (001_portal.sql) e importação autenticada de relatórios XLS por OID com prévia, confirmação e histórico.'
+    ]
+  }
+];
+
 let activeImport;
 let busy = false;
 let hasConflict = false;
+let panelLoading = false;
+let lastFocusedBeforeModal = null;
+let lastOptions = {
+  tipos: [],
+  subtipos: [],
+  subtiposPorTipo: {},
+  statuses: [],
+  areas: [],
+  motivos: []
+};
+
+const filters = {
+  dataInicio: '',
+  dataFim: '',
+  tipo: '',
+  subtipo: '',
+  statuses: [],
+  area: '',
+  motivo: '',
+  pagina: 1
+};
 
 async function request(acao, data = {}, query = '') {
   const options = acao ? {
@@ -18,7 +112,7 @@ async function request(acao, data = {}, query = '') {
   } : {};
   const response = await fetch('/api/portal' + query, options);
   const result = await response.json();
-  if (!response.ok) throw Object.assign(new Error(result.erro), { status: response.status });
+  if (!response.ok) throw Object.assign(new Error(result.erro || 'Erro na requisição.'), { status: response.status });
   return result;
 }
 
@@ -40,22 +134,626 @@ function fillTable(id, rows) {
   byId(id).replaceChildren(...elements);
 }
 
-async function loadPanel() {
+function updateLockUI(authorized) {
+  const lockWrap = byId('envio-lock');
+  const closedIcon = byId('envio-lock-closed');
+  const openIcon = byId('envio-lock-open');
+  lockWrap.classList.toggle('is-unlocked', authorized);
+  closedIcon.hidden = authorized;
+  openIcon.hidden = !authorized;
+  const label = authorized ? 'Sessão de gestão autorizada' : 'Área protegida por senha';
+  lockWrap.title = label;
+  lockWrap.setAttribute('aria-label', label);
+}
+
+async function refreshSessionBadge() {
   try {
-    const result = await request();
-    byId('total').textContent = numberFormat.format(result.total);
+    const session = await request(null, {}, '?sessao=1');
+    updateLockUI(Boolean(session.autorizado));
+    if (session.versao) byId('app-version').textContent = 'v' + session.versao;
+    return Boolean(session.autorizado);
+  } catch {
+    updateLockUI(false);
+    return false;
+  }
+}
+
+function buildPanelQuery() {
+  const params = new URLSearchParams();
+  if (filters.dataInicio) params.set('dataInicio', filters.dataInicio);
+  if (filters.dataFim) params.set('dataFim', filters.dataFim);
+  if (filters.tipo) params.set('tipo', filters.tipo);
+  if (filters.subtipo) params.set('subtipo', filters.subtipo);
+  for (const st of filters.statuses) {
+    params.append('status', st);
+  }
+  if (filters.area) params.set('area', filters.area);
+  if (filters.motivo) params.set('motivo', filters.motivo);
+  params.set('pagina', String(filters.pagina));
+  params.set('tamanho', '25');
+  const qs = params.toString();
+  return qs ? '?' + qs : '';
+}
+
+function validateDates() {
+  const errorEl = byId('filter-date-error');
+  if (filters.dataInicio && filters.dataFim && filters.dataInicio > filters.dataFim) {
+    errorEl.textContent = 'A data inicial não pode ser posterior à data final.';
+    errorEl.hidden = false;
+    return false;
+  }
+  errorEl.textContent = '';
+  errorEl.hidden = true;
+  return true;
+}
+
+function getAvailableSubtypes() {
+  if (filters.tipo && lastOptions.subtiposPorTipo && lastOptions.subtiposPorTipo[filters.tipo]) {
+    return lastOptions.subtiposPorTipo[filters.tipo];
+  }
+  return lastOptions.subtipos || [];
+}
+
+function populateSelect(selectId, items, defaultLabel, currentValue) {
+  const select = byId(selectId);
+  const options = [];
+  const first = document.createElement('option');
+  first.value = '';
+  first.textContent = defaultLabel;
+  options.push(first);
+
+  for (const item of items || []) {
+    const option = document.createElement('option');
+    option.value = item.valor;
+    option.textContent = item.label;
+    options.push(option);
+  }
+  select.replaceChildren(...options);
+  const hasCurrent = Boolean(currentValue && (items || []).some((i) => i.valor === currentValue));
+  select.value = hasCurrent ? currentValue : '';
+  return hasCurrent ? currentValue : '';
+}
+
+function renderStatusCheckboxes(items) {
+  const container = byId('filter-status-list');
+  const selected = new Set(filters.statuses);
+  if (!items || !items.length) {
+    const span = document.createElement('span');
+    span.className = 'filters-hint';
+    span.textContent = 'Nenhum status disponível na base.';
+    container.replaceChildren(span);
+    return;
+  }
+
+  const elements = items.map((item) => {
+    const label = document.createElement('label');
+    label.className = 'checkbox-item';
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.value = item.valor;
+    input.checked = selected.has(item.valor);
+    input.addEventListener('change', () => {
+      if (input.checked) {
+        if (!filters.statuses.includes(item.valor)) filters.statuses.push(item.valor);
+      } else {
+        filters.statuses = filters.statuses.filter((v) => v !== item.valor);
+      }
+      filters.pagina = 1;
+      loadPanel();
+    });
+    const text = document.createElement('span');
+    text.textContent = item.label;
+    label.append(input, text);
+    return label;
+  });
+  container.replaceChildren(...elements);
+}
+
+function renderFilterOptions(opcoes) {
+  if (!opcoes) return;
+  lastOptions = opcoes;
+
+  filters.tipo = populateSelect('filter-tipo', opcoes.tipos, 'Todos os tipos', filters.tipo);
+  const availableSubtypes = getAvailableSubtypes();
+  filters.subtipo = populateSelect('filter-subtipo', availableSubtypes, 'Todos os subtipos', filters.subtipo);
+  filters.area = populateSelect('filter-area', opcoes.areas, 'Todas as áreas', filters.area);
+  filters.motivo = populateSelect('filter-motivo', opcoes.motivos, 'Todos os motivos', filters.motivo);
+
+  const validStatusValues = new Set((opcoes.statuses || []).map((s) => s.valor));
+  filters.statuses = filters.statuses.filter((s) => validStatusValues.has(s));
+  renderStatusCheckboxes(opcoes.statuses);
+}
+
+function optionLabel(list, valor) {
+  if (valor === SEM_INFORMACAO) return 'Sem informação';
+  const match = (list || []).find((item) => item.valor === valor);
+  return match ? match.label : valor;
+}
+
+function hasActiveFilters() {
+  return Boolean(
+    filters.dataInicio ||
+    filters.dataFim ||
+    filters.tipo ||
+    filters.subtipo ||
+    filters.statuses.length ||
+    filters.area ||
+    filters.motivo
+  );
+}
+
+function renderActiveChips() {
+  const chips = [];
+
+  if (filters.dataInicio) {
+    chips.push({
+      label: 'Data inicial: ' + formatYmd(filters.dataInicio),
+      remove: () => {
+        filters.dataInicio = '';
+        byId('filter-date-start').value = '';
+      }
+    });
+  }
+  if (filters.dataFim) {
+    chips.push({
+      label: 'Data final: ' + formatYmd(filters.dataFim),
+      remove: () => {
+        filters.dataFim = '';
+        byId('filter-date-end').value = '';
+      }
+    });
+  }
+  if (filters.tipo) {
+    chips.push({
+      label: 'Tipo: ' + optionLabel(lastOptions.tipos, filters.tipo),
+      remove: () => {
+        filters.tipo = '';
+        byId('filter-tipo').value = '';
+        const avail = getAvailableSubtypes();
+        populateSelect('filter-subtipo', avail, 'Todos os subtipos', filters.subtipo);
+      }
+    });
+  }
+  if (filters.subtipo) {
+    chips.push({
+      label: 'Subtipo: ' + optionLabel(lastOptions.subtipos, filters.subtipo),
+      remove: () => {
+        filters.subtipo = '';
+        byId('filter-subtipo').value = '';
+      }
+    });
+  }
+  for (const st of filters.statuses) {
+    chips.push({
+      label: 'Status: ' + optionLabel(lastOptions.statuses, st),
+      remove: () => {
+        filters.statuses = filters.statuses.filter((v) => v !== st);
+      }
+    });
+  }
+  if (filters.area) {
+    chips.push({
+      label: 'Área: ' + optionLabel(lastOptions.areas, filters.area),
+      remove: () => {
+        filters.area = '';
+        byId('filter-area').value = '';
+      }
+    });
+  }
+  if (filters.motivo) {
+    chips.push({
+      label: 'Motivo: ' + optionLabel(lastOptions.motivos, filters.motivo),
+      remove: () => {
+        filters.motivo = '';
+        byId('filter-motivo').value = '';
+      }
+    });
+  }
+
+  byId('clear-filters').disabled = chips.length === 0;
+  const container = byId('active-filters');
+  const wrap = byId('active-chips');
+  if (!chips.length) {
+    container.hidden = true;
+    wrap.replaceChildren();
+    return;
+  }
+
+  const elements = chips.map((chip) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'filter-chip';
+    btn.setAttribute('aria-label', 'Remover filtro ' + chip.label);
+    const labelSpan = document.createElement('span');
+    labelSpan.textContent = chip.label;
+    const xSpan = document.createElement('span');
+    xSpan.className = 'filter-chip-x';
+    xSpan.setAttribute('aria-hidden', 'true');
+    xSpan.textContent = '×';
+    btn.append(labelSpan, xSpan);
+    btn.addEventListener('click', () => {
+      chip.remove();
+      validateDates();
+      filters.pagina = 1;
+      loadPanel();
+    });
+    return btn;
+  });
+  wrap.replaceChildren(...elements);
+  container.hidden = false;
+}
+
+function renderBarChart(containerId, items, activeValue, variantClass, onSelect) {
+  const container = byId(containerId);
+  if (!items || !items.length) {
+    const empty = document.createElement('p');
+    empty.className = 'chart-empty';
+    empty.textContent = 'Sem ocorrências para exibir neste gráfico.';
+    container.replaceChildren(empty);
+    return;
+  }
+
+  const maxTotal = Math.max(...items.map((item) => item.total), 1);
+  const elements = items.map((item) => {
+    const isActive = activeValue === item.valor;
+    const isDimmed = Boolean(activeValue && !isActive);
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'chart-bar-btn ' + variantClass +
+      (isActive ? ' is-active' : '') +
+      (isDimmed ? ' is-dimmed' : '');
+    btn.setAttribute('aria-pressed', String(isActive));
+
+    const meta = document.createElement('div');
+    meta.className = 'chart-bar-meta';
+
+    const label = document.createElement('span');
+    label.className = 'chart-bar-label';
+    label.textContent = item.label;
+    label.title = item.label;
+
+    const count = document.createElement('span');
+    count.className = 'chart-bar-count';
+    count.textContent = numberFormat.format(item.total);
+
+    meta.append(label, count);
+
+    const track = document.createElement('div');
+    track.className = 'chart-bar-track';
+
+    const fill = document.createElement('div');
+    fill.className = 'chart-bar-fill';
+    fill.style.width = Math.max(2, Math.round((item.total / maxTotal) * 100)) + '%';
+
+    track.append(fill);
+    btn.append(meta, track);
+    btn.addEventListener('click', () => onSelect(item.valor));
+    return btn;
+  });
+  container.replaceChildren(...elements);
+}
+
+function arraysEqualAsSets(a, b) {
+  if (!a.length || a.length !== b.length) return false;
+  const setA = new Set(a);
+  return b.every((v) => setA.has(v));
+}
+
+function createSvgElement(tag, attrs = {}) {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    el.setAttribute(k, String(v));
+  }
+  return el;
+}
+
+function renderProportionChart(proporcao) {
+  const container = byId('chart-proporcao');
+  const finalizado = Number(proporcao?.finalizado || 0);
+  const emAberto = Number(proporcao?.emAberto || 0);
+  const excluidos = Number(proporcao?.excluidos || 0);
+  const denominador = finalizado + emAberto;
+
+  const pctFinalizado = denominador > 0 ? (finalizado / denominador) * 100 : 0;
+  const pctEmAberto = denominador > 0 ? (emAberto / denominador) * 100 : 0;
+
+  const finalizadoValues = (lastOptions.statuses || [])
+    .filter((s) => s.categoria === 'finalizado')
+    .map((s) => s.valor);
+  const emAbertoValues = (lastOptions.statuses || [])
+    .filter((s) => s.categoria === 'em_aberto')
+    .map((s) => s.valor);
+
+  const isFinalizadoActive = arraysEqualAsSets(filters.statuses, finalizadoValues);
+  const isEmAbertoActive = arraysEqualAsSets(filters.statuses, emAbertoValues);
+
+  const toggleCategory = (targetValues, isCurrentlyActive) => {
+    if (!targetValues.length) return;
+    filters.statuses = isCurrentlyActive ? [] : [...targetValues];
+    filters.pagina = 1;
+    loadPanel();
+  };
+
+  const layout = document.createElement('div');
+  layout.className = 'proportion-layout';
+
+  // Donut SVG
+  const svg = createSvgElement('svg', {
+    viewBox: '0 0 120 120',
+    class: 'donut-svg',
+    role: 'img',
+    'aria-label': 'Gráfico de proporção entre Finalizado e Em aberto'
+  });
+  const radius = 44;
+  const circumference = 2 * Math.PI * radius;
+
+  svg.append(createSvgElement('circle', {
+    cx: 60,
+    cy: 60,
+    r: radius,
+    fill: 'none',
+    stroke: '#e2e8f0',
+    'stroke-width': 18
+  }));
+
+  if (denominador > 0) {
+    const finLen = (finalizado / denominador) * circumference;
+    const abertoLen = (emAberto / denominador) * circumference;
+
+    if (finalizado > 0) {
+      const sliceFin = createSvgElement('circle', {
+        cx: 60,
+        cy: 60,
+        r: radius,
+        fill: 'none',
+        stroke: '#059669',
+        'stroke-width': isFinalizadoActive ? 21 : 18,
+        'stroke-dasharray': `${finLen} ${circumference}`,
+        transform: 'rotate(-90 60 60)',
+        class: 'donut-slice',
+        opacity: isEmAbertoActive ? 0.45 : 1
+      });
+      sliceFin.addEventListener('click', () => toggleCategory(finalizadoValues, isFinalizadoActive));
+      svg.append(sliceFin);
+    }
+
+    if (emAberto > 0) {
+      const sliceAberto = createSvgElement('circle', {
+        cx: 60,
+        cy: 60,
+        r: radius,
+        fill: 'none',
+        stroke: '#d97706',
+        'stroke-width': isEmAbertoActive ? 21 : 18,
+        'stroke-dasharray': `${abertoLen} ${circumference}`,
+        'stroke-dashoffset': String(-finLen),
+        transform: 'rotate(-90 60 60)',
+        class: 'donut-slice',
+        opacity: isFinalizadoActive ? 0.45 : 1
+      });
+      sliceAberto.addEventListener('click', () => toggleCategory(emAbertoValues, isEmAbertoActive));
+      svg.append(sliceAberto);
+    }
+  }
+
+  const centerValue = createSvgElement('text', {
+    x: 60,
+    y: 57,
+    'text-anchor': 'middle',
+    fill: '#0f172a',
+    'font-size': '16',
+    'font-weight': '700'
+  });
+  centerValue.textContent = numberFormat.format(denominador);
+
+  const centerSub = createSvgElement('text', {
+    x: 60,
+    y: 72,
+    'text-anchor': 'middle',
+    fill: '#64748b',
+    'font-size': '9.5',
+    'font-weight': '600'
+  });
+  centerSub.textContent = 'na base';
+  svg.append(centerValue, centerSub);
+
+  const itemsWrap = document.createElement('div');
+  itemsWrap.className = 'proportion-items';
+
+  const makePropButton = (label, count, pct, dotClass, isActive, values) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'prop-btn' + (isActive ? ' is-active' : '');
+    btn.disabled = values.length === 0;
+    btn.setAttribute('aria-pressed', String(isActive));
+
+    const left = document.createElement('span');
+    left.className = 'prop-name';
+    const dot = document.createElement('span');
+    dot.className = 'prop-dot ' + dotClass;
+    const text = document.createElement('span');
+    text.textContent = label;
+    left.append(dot, text);
+
+    const right = document.createElement('span');
+    right.className = 'prop-value';
+    right.textContent = `${numberFormat.format(count)} (${percentFormat.format(pct)}%)`;
+
+    btn.append(left, right);
+    btn.addEventListener('click', () => toggleCategory(values, isActive));
+    return btn;
+  };
+
+  itemsWrap.append(
+    makePropButton('Finalizado', finalizado, pctFinalizado, 'prop-dot-finalizado', isFinalizadoActive, finalizadoValues),
+    makePropButton('Em aberto', emAberto, pctEmAberto, 'prop-dot-aberto', isEmAbertoActive, emAbertoValues)
+  );
+
+  layout.append(svg, itemsWrap);
+
+  const footnote = document.createElement('div');
+  footnote.className = 'proportion-footnote';
+
+  const denomNote = document.createElement('span');
+  denomNote.textContent = `Denominador dos percentuais: ${numberFormat.format(denominador)} ocorrência(s) (Finalizado + Em aberto).`;
+
+  const exclNote = document.createElement('span');
+  exclNote.textContent = `Excluídas do cálculo: ${numberFormat.format(excluidos)} ocorrência(s) (Cancelado, vazios ou não classificados).`;
+
+  footnote.append(denomNote, exclNote);
+  container.replaceChildren(layout, footnote);
+}
+
+function renderCharts(graficos) {
+  renderBarChart(
+    'chart-tipo',
+    graficos?.porTipo || [],
+    filters.tipo,
+    'is-tipo',
+    (valor) => {
+      filters.tipo = filters.tipo === valor ? '' : valor;
+      const avail = getAvailableSubtypes();
+      if (filters.subtipo && !avail.some((s) => s.valor === filters.subtipo)) {
+        filters.subtipo = '';
+      }
+      filters.pagina = 1;
+      loadPanel();
+    }
+  );
+
+  renderBarChart(
+    'chart-motivo',
+    graficos?.porMotivo || [],
+    filters.motivo,
+    'is-motivo',
+    (valor) => {
+      filters.motivo = filters.motivo === valor ? '' : valor;
+      filters.pagina = 1;
+      loadPanel();
+    }
+  );
+
+  renderBarChart(
+    'chart-subtipo',
+    graficos?.porSubtipo || [],
+    filters.subtipo,
+    'is-subtipo',
+    (valor) => {
+      filters.subtipo = filters.subtipo === valor ? '' : valor;
+      filters.pagina = 1;
+      loadPanel();
+    }
+  );
+
+  renderProportionChart(graficos?.proporcao);
+}
+
+function renderOccurrencesTable(result) {
+  const totalBase = Number(result.total || 0);
+  const totalFiltrado = Number(result.totalFiltrado ?? totalBase);
+  const rows = result.ocorrencias || [];
+  const pagina = Number(result.pagina || 1);
+  const tamanhoPagina = Number(result.tamanhoPagina || 25);
+  const totalPaginas = Number(result.totalPaginas || 1);
+
+  byId('results-summary').textContent =
+    `${numberFormat.format(totalFiltrado)} ${totalFiltrado === 1 ? 'ocorrência encontrada' : 'ocorrências encontradas'}`;
+
+  const emptyEl = byId('table-empty');
+  const scrollEl = byId('table-scroll');
+  const paginationEl = byId('pagination');
+
+  if (!rows.length) {
+    scrollEl.hidden = true;
+    paginationEl.hidden = true;
+    emptyEl.hidden = false;
+    emptyEl.textContent = totalBase === 0
+      ? 'Aguardando a primeira importação de relatório XLS.'
+      : 'Nenhuma ocorrência encontrada para os filtros selecionados.';
+    byId('occurrences').replaceChildren();
+    return;
+  }
+
+  emptyEl.hidden = true;
+  scrollEl.hidden = false;
+
+  fillTable('occurrences', rows.map((record) => [
+    record.numero,
+    formatDate(record.data),
+    record.tipo,
+    record.subtipo,
+    record.status,
+    record.area,
+    record.motivo,
+    record.criador,
+    record.acionador
+  ]));
+
+  const startItem = (pagina - 1) * tamanhoPagina + 1;
+  const endItem = Math.min(totalFiltrado, startItem + rows.length - 1);
+  byId('pagination-range').textContent =
+    `Mostrando ${numberFormat.format(startItem)}–${numberFormat.format(endItem)} de ${numberFormat.format(totalFiltrado)}`;
+  byId('page-info').textContent = `Página ${numberFormat.format(pagina)} de ${numberFormat.format(totalPaginas)}`;
+
+  byId('page-first').disabled = pagina <= 1;
+  byId('page-prev').disabled = pagina <= 1;
+  byId('page-next').disabled = pagina >= totalPaginas;
+  byId('page-last').disabled = pagina >= totalPaginas;
+  byId('page-last').dataset.targetPage = String(totalPaginas);
+  paginationEl.hidden = false;
+}
+
+async function loadPanel() {
+  if (!validateDates()) return;
+  if (panelLoading) return;
+  panelLoading = true;
+
+  byId('panel-error').hidden = true;
+  byId('table-loading-badge').hidden = false;
+  byId('refresh-panel-btn').disabled = true;
+  byId('refresh-panel-icon').classList.add('is-spinning');
+  notice('panel-status', 'Carregando indicadores…');
+
+  try {
+    const result = await request(null, {}, buildPanelQuery());
+    if (result.versao) byId('app-version').textContent = 'v' + result.versao;
+    byId('last-query-time').textContent = `(${timeFormat.format(new Date())})`;
+
+    const totalBase = Number(result.total || 0);
+    const totalFiltrado = Number(result.totalFiltrado ?? totalBase);
+    byId('total').textContent = numberFormat.format(totalBase);
+    byId('total-filtered').textContent = numberFormat.format(totalFiltrado);
     byId('updated').textContent = formatDate(result.atualizado);
-    fillTable('occurrences', result.ocorrencias.map((record) =>
-      [record.numero, formatDate(record.data), record.status, record.tipo, record.criador, record.acionador]));
-    byId('metrics').hidden = false;
-    byId('recent').hidden = !result.ocorrencias.length;
-    notice('panel-status', result.total ? '' : 'Aguardando a primeira importação.');
+
+    renderFilterOptions(result.opcoes);
+    renderActiveChips();
+    renderCharts(result.graficos);
+    renderOccurrencesTable(result);
+
+    byId('filters-card').hidden = false;
+    byId('charts-grid').hidden = false;
+    byId('recent').hidden = false;
+
+    filters.pagina = Number(result.pagina || 1);
+    notice('panel-status', totalBase ? '' : 'Aguardando a primeira importação.');
   } catch (error) {
-    notice('panel-status', error.message, true);
+    notice('panel-status', '', false);
+    byId('filters-card').hidden = true;
+    byId('charts-grid').hidden = true;
+    byId('recent').hidden = true;
+    byId('panel-error-text').textContent = error.message || 'Falha ao carregar os indicadores.';
+    byId('panel-error').hidden = false;
+  } finally {
+    panelLoading = false;
+    byId('table-loading-badge').hidden = true;
+    byId('refresh-panel-btn').disabled = false;
+    byId('refresh-panel-icon').classList.remove('is-spinning');
   }
 }
 
 function showAdmin(authorized) {
+  updateLockUI(authorized);
   byId('login').hidden = authorized;
   byId('admin').hidden = !authorized;
   if (!authorized) {
@@ -85,11 +783,15 @@ async function route() {
   byId('envio').hidden = !admin;
   for (const name of ['indicadores', 'envio']) byId('tab-' + name).removeAttribute('aria-current');
   byId('tab-' + (admin ? 'envio' : 'indicadores')).setAttribute('aria-current', 'page');
-  if (!admin) return loadPanel();
+
+  if (!admin) {
+    refreshSessionBadge();
+    return loadPanel();
+  }
   try {
-    const session = await request(null, {}, '?sessao=1');
-    showAdmin(session.autorizado);
-    if (session.autorizado) await loadHistory();
+    const authorized = await refreshSessionBadge();
+    showAdmin(authorized);
+    if (authorized) await loadHistory();
   } catch (error) {
     notice('admin-status', error.message, true);
   }
@@ -115,6 +817,185 @@ async function run(operation) {
   }
 }
 
+// Eventos dos filtros do painel (aplicação automática sem botão Pesquisar)
+byId('filter-date-start').addEventListener('change', (event) => {
+  filters.dataInicio = event.currentTarget.value;
+  filters.pagina = 1;
+  renderActiveChips();
+  loadPanel();
+});
+
+byId('filter-date-end').addEventListener('change', (event) => {
+  filters.dataFim = event.currentTarget.value;
+  filters.pagina = 1;
+  renderActiveChips();
+  loadPanel();
+});
+
+byId('filter-tipo').addEventListener('change', (event) => {
+  filters.tipo = event.currentTarget.value;
+  const availableSubtypes = getAvailableSubtypes();
+  if (filters.subtipo && !availableSubtypes.some((s) => s.valor === filters.subtipo)) {
+    filters.subtipo = '';
+  }
+  populateSelect('filter-subtipo', availableSubtypes, 'Todos os subtipos', filters.subtipo);
+  filters.pagina = 1;
+  loadPanel();
+});
+
+byId('filter-subtipo').addEventListener('change', (event) => {
+  filters.subtipo = event.currentTarget.value;
+  filters.pagina = 1;
+  loadPanel();
+});
+
+byId('filter-area').addEventListener('change', (event) => {
+  filters.area = event.currentTarget.value;
+  filters.pagina = 1;
+  loadPanel();
+});
+
+byId('filter-motivo').addEventListener('change', (event) => {
+  filters.motivo = event.currentTarget.value;
+  filters.pagina = 1;
+  loadPanel();
+});
+
+byId('clear-filters').addEventListener('click', () => {
+  if (!hasActiveFilters()) return;
+  filters.dataInicio = '';
+  filters.dataFim = '';
+  filters.tipo = '';
+  filters.subtipo = '';
+  filters.statuses = [];
+  filters.area = '';
+  filters.motivo = '';
+  filters.pagina = 1;
+
+  byId('filter-date-start').value = '';
+  byId('filter-date-end').value = '';
+  byId('filter-tipo').value = '';
+  populateSelect('filter-subtipo', lastOptions.subtipos || [], 'Todos os subtipos', '');
+  byId('filter-area').value = '';
+  byId('filter-motivo').value = '';
+  validateDates();
+  loadPanel();
+});
+
+byId('panel-retry').addEventListener('click', () => loadPanel());
+byId('refresh-panel-btn').addEventListener('click', () => loadPanel());
+
+// Paginação
+byId('page-first').addEventListener('click', () => {
+  if (filters.pagina <= 1) return;
+  filters.pagina = 1;
+  loadPanel();
+});
+
+byId('page-prev').addEventListener('click', () => {
+  if (filters.pagina <= 1) return;
+  filters.pagina -= 1;
+  loadPanel();
+});
+
+byId('page-next').addEventListener('click', () => {
+  filters.pagina += 1;
+  loadPanel();
+});
+
+byId('page-last').addEventListener('click', (event) => {
+  const targetPage = Number(event.currentTarget.dataset.targetPage || '1');
+  if (filters.pagina >= targetPage) return;
+  filters.pagina = targetPage;
+  loadPanel();
+});
+
+// Modal de Controle de Versões GEIOT
+function renderVersionsTimeline() {
+  const container = byId('versions-timeline');
+  const items = VERSIONS.map((entry) => {
+    const item = document.createElement('div');
+    item.className = 'timeline-item';
+
+    const dot = document.createElement('div');
+    dot.className = 'timeline-dot' + (entry.isLatest ? ' is-latest' : '');
+
+    const top = document.createElement('div');
+    top.className = 'timeline-top';
+
+    const verWrap = document.createElement('div');
+    verWrap.className = 'timeline-ver-wrap';
+
+    const verSpan = document.createElement('span');
+    verSpan.className = 'timeline-version';
+    verSpan.textContent = entry.version;
+    verWrap.append(verSpan);
+
+    if (entry.isLatest) {
+      const badge = document.createElement('span');
+      badge.className = 'latest-badge';
+      badge.textContent = 'Atual';
+      verWrap.append(badge);
+    }
+
+    const dateSpan = document.createElement('span');
+    dateSpan.className = 'timeline-date';
+    dateSpan.textContent = entry.date;
+
+    top.append(verWrap, dateSpan);
+
+    const tag = document.createElement('p');
+    tag.className = 'timeline-tag';
+    tag.textContent = entry.tag;
+
+    const list = document.createElement('ul');
+    list.className = 'timeline-changes';
+    for (const change of entry.changes) {
+      const li = document.createElement('li');
+      li.textContent = change;
+      list.append(li);
+    }
+
+    item.append(dot, top, tag, list);
+    return item;
+  });
+  container.replaceChildren(...items);
+}
+
+function openVersionsModal() {
+  lastFocusedBeforeModal = document.activeElement;
+  renderVersionsTimeline();
+  const modal = byId('versions-modal');
+  modal.hidden = false;
+  byId('versions-close-x').focus();
+}
+
+function closeVersionsModal() {
+  const modal = byId('versions-modal');
+  if (modal.hidden) return;
+  modal.hidden = true;
+  if (lastFocusedBeforeModal && typeof lastFocusedBeforeModal.focus === 'function') {
+    lastFocusedBeforeModal.focus();
+  } else {
+    byId('version-btn').focus();
+  }
+  lastFocusedBeforeModal = null;
+}
+
+byId('version-btn').addEventListener('click', openVersionsModal);
+byId('versions-close-x').addEventListener('click', closeVersionsModal);
+byId('versions-close-btn').addEventListener('click', closeVersionsModal);
+byId('versions-modal').addEventListener('click', (event) => {
+  if (event.target === event.currentTarget) closeVersionsModal();
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !byId('versions-modal').hidden) {
+    event.preventDefault();
+    closeVersionsModal();
+  }
+});
+
+// Envio de XLS e Autenticação
 byId('login').addEventListener('submit', (event) => {
   event.preventDefault();
   const { senha } = event.currentTarget.elements;
