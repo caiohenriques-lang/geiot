@@ -898,8 +898,8 @@ th {
 }
 
 #recent table {
-  width: 100%;
-  min-width: 50rem;
+  width: max-content;
+  min-width: 100%;
   background: #ffffff;
   text-align: center;
   font-size: 12px;
@@ -913,8 +913,7 @@ th {
   text-align: center;
   vertical-align: middle;
   border-bottom: 1px solid #e2e8f0;
-  white-space: normal;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 
 #recent th {

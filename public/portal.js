@@ -28,9 +28,15 @@ const formatYmd = (ymd) => (ymd ? dayFormat.format(new Date(ymd + 'T00:00:00Z'))
 
 const VERSIONS = [
   {
-    version: 'v0.2.4',
+    version: 'v0.2.5',
     date: '04/12/2026',
     isLatest: true,
+    tag: 'Tabela sem quebras de linha',
+    changes: ['Cabeçalhos e valores em uma linha, com rolagem horizontal quando necessário.']
+  },
+  {
+    version: 'v0.2.4',
+    date: '04/12/2026',
     tag: 'Tela de acesso ao envio de XLS',
     changes: ['Cartão centralizado de acesso à gestão, com controle de visibilidade da senha e mensagens de erro mais claras.']
   },
