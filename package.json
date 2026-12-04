@@ -1,6 +1,6 @@
 {
   "name": "portal-geiot",
-  "version": "0.2.9",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -10,7 +10,7 @@
     "dev": "node scripts/prepare-assets.mjs && node server.js",
     "start": "node server.js",
     "build": "node scripts/prepare-assets.mjs",
-    "lint": "node --check server.js && node --check api/portal.js && node --check public/portal.js && node --check public/xls.js && node --check scripts/prepare-assets.mjs"
+    "lint": "node --check server.js && node --check api/portal.js && node --check public/portal.js && node --check public/reports.js && node --check public/xls.js && node --check scripts/prepare-assets.mjs"
   },
   "dependencies": {
     "express": "^5.3.0"

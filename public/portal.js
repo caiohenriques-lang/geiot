@@ -1,4 +1,5 @@
 import { columns, parseReport } from './xls.js';
+import { collectReportRows, printReport, reportTable } from './reports.js';
 
 const byId = (id) => document.getElementById(id);
 const SEM_INFORMACAO = '__SEM_INFORMACAO__';
@@ -28,9 +29,15 @@ const formatYmd = (ymd) => (ymd ? dayFormat.format(new Date(ymd + 'T00:00:00Z'))
 
 const VERSIONS = [
   {
-    version: 'v0.2.9',
+    version: 'v0.3.0',
     date: '04/12/2026',
     isLatest: true,
+    tag: 'Relatórios em PDF e ficha de ocorrência',
+    changes: ['Lista e modal no padrão visual GEAPI FE, com exportação em PDF dos resultados filtrados e da ocorrência.']
+  },
+  {
+    version: 'v0.2.9',
+    date: '04/12/2026',
     tag: 'Pesquisa e Filtros no padrão GEAPI FE',
     changes: ['Faixa recolhível, campos compactos e busca geral em destaque.']
   },
@@ -137,6 +144,8 @@ const VERSIONS = [
 let activeImport;
 let managementAuthorized = false;
 let detailRequest = 0;
+let activeExport = false;
+let displayedPanelQuery = null;
 let busy = false;
 let hasConflict = false;
 let panelLoading = false;
@@ -243,27 +252,45 @@ function fillOccurrenceRows(rows) {
   byId('occurrences').replaceChildren(...elements);
 }
 
+const detailGroups = [
+  ['Identificação e situação', [18, 0, 1, 2, 3, 14, 15]],
+  ['Localização e área de atuação', [4, 5, 6]],
+  ['Datas e responsáveis', [8, 9, 10, 11, 12, 13]],
+  ['Descrição e históricos', [7, 16, 17]]
+];
+
 function renderOccurrenceFields(fields) {
-  const elements = fields.flatMap(([label, value]) => {
-    const item = document.createElement('div');
-    const term = document.createElement('dt');
-    const description = document.createElement('dd');
-    term.textContent = label;
-    description.textContent = value || '—';
-    if (description.textContent.length > 120 || description.textContent.includes(String.fromCharCode(10))) {
-      item.className = 'occurrence-field-wide';
+  const values = new Map(fields);
+  const sections = detailGroups.flatMap(([title, indexes]) => {
+    const available = indexes.filter((index) => values.has(index));
+    if (!available.length) return [];
+    const section = document.createElement('section');
+    section.className = 'occurrence-detail-section';
+    const heading = document.createElement('h3');
+    heading.textContent = title;
+    const list = document.createElement('dl');
+    for (const index of available) {
+      const item = document.createElement('div');
+      const term = document.createElement('dt');
+      const description = document.createElement('dd');
+      term.textContent = index === 18 ? 'OID' : columns[index];
+      description.textContent = values.get(index) || '—';
+      item.append(term, description);
+      list.append(item);
     }
-    item.append(term, description);
-    return [item];
+    section.append(heading, list);
+    return [section];
   });
-  byId('occurrence-fields').replaceChildren(...elements);
+  byId('occurrence-fields').replaceChildren(...sections);
 }
 
 async function openOccurrence(record, trigger) {
   const dialog = byId('occurrence-details');
   const requestId = ++detailRequest;
   byId('occurrence-title').textContent = 'Ocorrência ' + (record.numero || record.oid);
-  renderOccurrenceFields(occurrenceColumns.map(([key, label]) => [label, occurrenceValue(key, record[key])]));
+  byId('occurrence-subtitle').textContent = [record.oid && 'OID ' + record.oid, record.status].filter(Boolean).join(' · ');
+  renderOccurrenceFields(occurrenceColumns.map(([key, , index]) => [index, occurrenceValue(key, record[key])]));
+  byId('export-occurrence').disabled = managementAuthorized;
   byId('occurrence-login').hidden = managementAuthorized;
   notice('occurrence-note', managementAuthorized ? 'Carregando os 19 campos…' : '');
   dialog.showModal();
@@ -281,13 +308,15 @@ async function openOccurrence(record, trigger) {
       throw new Error('Os detalhes completos desta ocorrência estão indisponíveis.');
     }
     const dates = new Set([8, 9, 12]);
-    renderOccurrenceFields(columns.map((label, i) => [
-      i === 18 ? 'OID' : label,
+    renderOccurrenceFields(columns.map((_, i) => [
+      i,
       dates.has(i) ? occurrenceValue('data', valores[i]) : valores[i]
     ]));
+    byId('export-occurrence').disabled = false;
     notice('occurrence-note');
   } catch (error) {
     if (!dialog.open || requestId !== detailRequest) return;
+    byId('export-occurrence').disabled = false;
     if (error.status === 401) {
       updateLockUI(false);
       byId('occurrence-login').hidden = false;
@@ -299,6 +328,42 @@ async function openOccurrence(record, trigger) {
 }
 
 byId('occurrence-login').addEventListener('click', () => byId('occurrence-details').close());
+
+byId('export-occurrence').addEventListener('click', () => {
+  const content = byId('occurrence-fields').cloneNode(true);
+  content.removeAttribute('id');
+  try {
+    printReport(byId('occurrence-title').textContent, byId('occurrence-subtitle').textContent, content);
+  } catch {
+    notice('occurrence-note', 'Não foi possível abrir a impressão do PDF.', true);
+  }
+});
+
+byId('export-occurrences').addEventListener('click', async (event) => {
+  if (activeExport || displayedPanelQuery === null) return;
+  const button = event.currentTarget;
+  const query = displayedPanelQuery;
+  activeExport = true;
+  button.disabled = true;
+  notice('export-occurrences-status', 'Preparando PDF…');
+  try {
+    const rows = await collectReportRows((params) => request(null, {}, params), query);
+    if (!rows.length) {
+      notice('export-occurrences-status', 'Não há ocorrências para exportar.');
+      return;
+    }
+    const content = reportTable(occurrenceColumns.map(([, label]) => label),
+      rows.map((record) => occurrenceColumns.map(([key]) => occurrenceValue(key, record[key]))));
+    printReport('Lista de ocorrências — GEIOT', numberFormat.format(rows.length) + ' ocorrências', content, true);
+    notice('export-occurrences-status');
+  } catch (error) {
+    notice('export-occurrences-status', error.message || 'Não foi possível exportar o PDF.', true);
+  } finally {
+    activeExport = false;
+    button.disabled = displayedPanelQuery === null || byId('table-scroll').hidden;
+  }
+});
+
 
 function updateLockUI(authorized) {
   managementAuthorized = authorized;
@@ -891,6 +956,7 @@ function renderOccurrencesTable(result) {
   byId('results-summary').textContent =
     `${numberFormat.format(totalFiltrado)} ${totalFiltrado === 1 ? 'ocorrência encontrada' : 'ocorrências encontradas'}`;
 
+  byId('export-occurrences').disabled = activeExport || !rows.length;
   const emptyEl = byId('table-empty');
   const scrollEl = byId('table-scroll');
   const paginationEl = byId('pagination');
@@ -942,7 +1008,8 @@ async function loadPanel() {
   notice('panel-status', 'Carregando indicadores…');
 
   try {
-    const result = await request(null, {}, buildPanelQuery());
+    const query = buildPanelQuery();
+    const result = await request(null, {}, query);
     if (result.versao) byId('app-version').textContent = 'v' + result.versao;
     byId('last-query-time').textContent = `(${timeFormat.format(new Date())})`;
 
@@ -958,6 +1025,7 @@ async function loadPanel() {
     renderFilterOptions(result.opcoes);
     renderActiveChips();
     renderCharts(result.graficos);
+    displayedPanelQuery = query;
     renderOccurrencesTable(result);
 
     byId('top-dashboard-row').hidden = false;

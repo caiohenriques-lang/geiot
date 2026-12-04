@@ -1097,33 +1097,89 @@ th {
 
 .mobile-table-sort { display: none; }
 
+.occurrence-list-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .55rem;
+  margin: -1rem -1rem .65rem;
+  padding: .9rem 1rem;
+  border-bottom: 1px solid #e2e8f0;
+  border-radius: .75rem .75rem 0 0;
+  background: #f6f8fa;
+}
+.occurrence-list-header h3 { display: flex; align-items: center; gap: .5rem; margin: 0; }
+.occurrence-list-header h3 svg { width: 1rem; height: 1rem; color: #2563eb; }
+.report-button { display: inline-flex; align-items: center; gap: .35rem; white-space: nowrap; font-size: .75rem; }
+.report-button svg { flex: none; width: .9rem; height: .9rem; }
+.report-status { margin: 0; font-size: .75rem; }
+.report-status:empty { display: none; }
+
 .occurrence-details {
-  width: min(44rem, calc(100% - 1.5rem));
-  max-height: 85dvh;
-  padding: 1rem;
+  width: min(45rem, calc(100% - 1.5rem));
+  max-height: 88dvh;
+  padding: 0;
   border: 1px solid #e2e8f0;
-  border-radius: .85rem;
+  border-radius: 1rem;
   background: white;
   color: #0f172a;
   box-shadow: 0 12px 36px #0f172a30;
-  overflow: auto;
+  overflow: hidden;
 }
-.occurrence-details::backdrop { background: #0f172a80; }
-.occurrence-detail-header { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
-.occurrence-detail-header h2 { margin: 0; overflow-wrap: anywhere; font-size: 1.1rem; }
-.occurrence-detail-note { margin: .5rem 0 0; }
+.occurrence-details[open] { display: flex; flex-direction: column; }
+.occurrence-details::backdrop { background: #0f172a80; backdrop-filter: blur(2px); }
+.occurrence-detail-header,
+.occurrence-detail-footer {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  padding: .85rem 1rem;
+  flex: none;
+}
+.occurrence-detail-header { border-bottom: 1px solid #e2e8f0; }
+.occurrence-detail-header img { flex: none; object-fit: contain; border: 1px solid #e2e8f0; border-radius: .65rem; }
+.occurrence-detail-heading { flex: 1; min-width: 0; }
+.occurrence-detail-heading h2 { margin: 0; overflow-wrap: anywhere; font-size: 1.1rem; }
+.occurrence-detail-heading p { margin: .2rem 0 0; color: #475569; font-size: .75rem; overflow-wrap: anywhere; }
+.occurrence-detail-header .details-close { padding: .25rem .5rem; border-color: transparent; color: #64748b; font-size: 1.1rem; }
+.occurrence-detail-body { overflow: auto; min-height: 0; padding: .85rem 1rem; }
+.occurrence-detail-footer { justify-content: space-between; border-top: 1px solid #e2e8f0; background: #f6f8fa; }
+.occurrence-detail-footer span { color: #475569; font-size: .72rem; }
+.occurrence-detail-note { margin: .5rem 0; }
 .occurrence-detail-note:empty { display: none; }
-.occurrence-login { display: inline-block; margin: .6rem 0 0; color: #1d4ed8; }
-.occurrence-fields {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-  gap: .45rem;
-  margin: .75rem 0 0;
+.occurrence-login { display: inline-block; margin-bottom: .75rem; color: #1d4ed8; }
+
+.occurrence-fields { display: grid; gap: .85rem; }
+.occurrence-detail-section { border: 1px solid #e2e8f0; border-radius: .65rem; overflow: hidden; }
+.occurrence-detail-section h3 {
+  margin: 0;
+  padding: .55rem .7rem;
+  background: #eef2f6;
+  color: #334155;
+  font-size: .75rem;
+  text-transform: uppercase;
+  letter-spacing: .025em;
 }
-.occurrence-fields > div { min-width: 0; padding: .5rem; border-radius: .4rem; background: #f8fafc; }
-.occurrence-fields dt { color: #475569; font-size: .72rem; font-weight: 650; }
-.occurrence-fields dd { margin: .2rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.occurrence-field-wide { grid-column: 1 / -1; }
+.occurrence-detail-section dl { margin: 0; }
+.occurrence-detail-section dl > div {
+  display: grid;
+  grid-template-columns: minmax(7rem, 34%) minmax(0, 1fr);
+  gap: .65rem;
+  padding: .5rem .7rem;
+  border-top: 1px solid #edf1f5;
+}
+.occurrence-detail-section dt { overflow-wrap: anywhere; color: #475569; font-size: .72rem; font-weight: 600; }
+.occurrence-detail-section dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+@media (max-width: 460px) {
+  .occurrence-detail-header { flex-wrap: wrap; }
+  .occurrence-detail-heading { flex-basis: calc(100% - 4rem); }
+  .occurrence-detail-header form { margin-left: auto; }
+  .occurrence-detail-section dl > div { grid-template-columns: 1fr; gap: .2rem; }
+}
+
+
 
 @media (max-width: 760px) {
   .mobile-table-sort { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .35rem; margin-bottom: .5rem; }
@@ -1963,4 +2019,36 @@ button.small-btn {
   .date-pair {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+#print-report { display: none; }
+
+@page geiot-list { size: A4 landscape; margin: 12mm; }
+@page geiot-occurrence { size: A4 portrait; margin: 12mm; }
+
+@media print {
+  body.printing-report { display: block; min-height: 0; background: #fff; }
+  body.printing-report > :not(#print-report) { display: none !important; }
+  body.printing-report dialog::backdrop { display: none; }
+  body.printing-report > #print-report {
+    display: block;
+    font-size: 10pt;
+    color: #0f172a;
+    page: geiot-occurrence;
+    print-color-adjust: exact;
+  }
+  body.printing-report > #print-report.print-list { page: geiot-list; font-size: 8pt; }
+  #print-report header { border-bottom: 1px solid #b6c3d3; margin-bottom: 8pt; }
+  #print-report header img { width: 45mm; height: auto; }
+  #print-report h1 { margin: 6pt 0 3pt; font-size: 15pt; }
+  #print-report header p { margin: 0 0 6pt; }
+  #print-report table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  #print-report thead { display: table-header-group; }
+  #print-report tr { break-inside: avoid; }
+  #print-report th,
+  #print-report td { padding: 3pt; white-space: normal; overflow-wrap: anywhere; text-align: left; font-size: 8pt; }
+  #print-report th { background: #eef2f6; }
+  #print-report .occurrence-fields { display: block; }
+  #print-report .occurrence-detail-section { margin-bottom: 8pt; border-radius: 0; overflow: visible; }
+  #print-report .occurrence-detail-section h3 { break-after: avoid; }
 }
