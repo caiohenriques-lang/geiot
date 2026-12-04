@@ -27,6 +27,10 @@ A prévia mostra cadastros, alterações, transições de status e divergências
 
 A consulta pública retorna o total, a data da última importação e uma projeção das 25 ocorrências mais recentes. A projeção atual inclui número, data de criação, status, tipo, usuário criador e acionador. Descrições, históricos e demais campos ficam na base restrita. Os campos públicos são definidos pela ação `painel` da função SQL.
 
+## Versão 0.1.3
+
+Ícone GEIOT para a tela inicial em Android e iOS.
+
 ## Versão 0.1.2
 
 Logo GEIOT no cabeçalho e favicon.
