@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#26282b">
   <title>Portal GEIOT | BHTRANS</title>
-  <link rel="icon" href="/favicon.ico?v=0.2.7" sizes="16x16 32x32 48x48 64x64">
+  <link rel="icon" href="/favicon.ico?v=0.2.8" sizes="16x16 32x32 48x48 64x64">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/geiot-app-192.png">
   <link rel="stylesheet" href="/portal.css">
@@ -208,9 +208,14 @@
 
         <p id="table-empty" class="empty-state" hidden></p>
 
+        <div class="mobile-table-sort">
+          <label for="mobile-sort-field">Ordenar por</label>
+          <select id="mobile-sort-field"></select>
+          <button id="mobile-sort-direction" type="button" class="secondary"></button>
+        </div>
         <div id="table-scroll" class="scroll" tabindex="0" role="region" aria-label="Tabela de ocorrências">
-          <table>
-            <thead>
+          <table role="table">
+            <thead role="rowgroup">
               <tr>
                 <th scope="col" aria-sort="none"><button type="button" class="sort-btn" data-sort="oid"><span>OID</span><span class="sort-icon" aria-hidden="true"></span></button></th>
                 <th scope="col" aria-sort="none"><button type="button" class="sort-btn" data-sort="numero"><span>#</span><span class="sort-icon" aria-hidden="true"></span></button></th>
@@ -224,7 +229,7 @@
                 <th scope="col" aria-sort="none"><button type="button" class="sort-btn" data-sort="acionador"><span>Usuário acionador</span><span class="sort-icon" aria-hidden="true"></span></button></th>
               </tr>
             </thead>
-            <tbody id="occurrences"></tbody>
+            <tbody id="occurrences" role="rowgroup"></tbody>
           </table>
         </div>
 
@@ -322,7 +327,7 @@
               <circle cx="6" cy="18" r="3"></circle>
               <path d="M18 9a9 9 0 0 1-9 9"></path>
             </svg>
-            <span id="app-version" class="mono-bold">v0.2.7</span>
+            <span id="app-version" class="mono-bold">v0.2.8</span>
             <span class="status-dot" title="Versão mais recente instalada"></span>
           </button>
 
@@ -341,6 +346,16 @@
       </div>
     </div>
   </footer>
+
+  <dialog id="occurrence-details" class="occurrence-details" aria-labelledby="occurrence-title">
+    <header class="occurrence-detail-header">
+      <h2 id="occurrence-title">Detalhes da ocorrência</h2>
+      <form method="dialog"><button type="submit" class="secondary" autofocus>Fechar</button></form>
+    </header>
+    <p id="occurrence-note" class="occurrence-detail-note" role="status"></p>
+    <a id="occurrence-login" class="occurrence-login" href="#envio" hidden>Entrar na gestão para ver os 19 campos</a>
+    <dl id="occurrence-fields" class="occurrence-fields"></dl>
+  </dialog>
 
   <div id="versions-modal" class="modal-backdrop" hidden>
     <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="versions-modal-title" tabindex="-1">

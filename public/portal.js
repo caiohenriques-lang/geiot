@@ -1,4 +1,4 @@
-import { parseReport } from './xls.js';
+import { columns, parseReport } from './xls.js';
 
 const byId = (id) => document.getElementById(id);
 const SEM_INFORMACAO = '__SEM_INFORMACAO__';
@@ -28,9 +28,15 @@ const formatYmd = (ymd) => (ymd ? dayFormat.format(new Date(ymd + 'T00:00:00Z'))
 
 const VERSIONS = [
   {
-    version: 'v0.2.7',
+    version: 'v0.2.8',
     date: '04/12/2026',
     isLatest: true,
+    tag: 'Detalhes das ocorrências e tabela adaptável',
+    changes: ['Etiquetas de status e área, modal da ocorrência e leitura sem rolagem lateral.']
+  },
+  {
+    version: 'v0.2.7',
+    date: '04/12/2026',
     tag: 'Busca geral e endereço das ocorrências',
     changes: ['Pesquisa pelos campos exibidos na tabela e inclusão da coluna Endereço, com ordenação.']
   },
@@ -123,6 +129,8 @@ const VERSIONS = [
 ];
 
 let activeImport;
+let managementAuthorized = false;
+let detailRequest = 0;
 let busy = false;
 let hasConflict = false;
 let panelLoading = false;
@@ -175,27 +183,119 @@ function notice(id, message = '', error = false) {
   target.classList.toggle('error', error);
 }
 
-function fillTable(id, rows, twoLineColumns = []) {
+function fillTable(id, rows) {
   const elements = rows.map((row) => {
     const element = document.createElement('tr');
-    for (const [index, value] of row.entries()) {
-      const cell = element.insertCell();
-      if (!twoLineColumns.includes(index)) {
-        cell.textContent = value ?? '—';
-        continue;
-      }
-      const label = document.createElement('span');
-      label.className = 'occurrence-wrap';
-      label.textContent = value ?? '—';
-      if (value) label.title = value;
-      cell.append(label);
-    }
+    for (const value of row) element.insertCell().textContent = value ?? '—';
     return element;
   });
   byId(id).replaceChildren(...elements);
 }
 
+const occurrenceColumns = [
+  ['oid', 'OID', 18], ['numero', '#', 0], ['data', 'Data de criação', 8],
+  ['tipo', 'Tipo', 2], ['subtipo', 'Subtipo', 3], ['endereco', 'Endereço', 4],
+  ['status', 'Status', 1], ['area', 'Área de atuação', 5],
+  ['motivo', 'Motivo de fechamento', 15], ['acionador', 'Usuário acionador', 11]
+];
+
+function occurrenceValue(key, value) {
+  return key === 'data' && value && Number.isFinite(Date.parse(value)) ? formatDate(value) : value;
+}
+
+function fillOccurrenceRows(rows) {
+  const elements = rows.map((record) => {
+    const row = document.createElement('tr');
+    row.setAttribute('role', 'row');
+    for (const [key, label] of occurrenceColumns) {
+      const cell = row.insertCell();
+      cell.setAttribute('role', 'cell');
+      cell.dataset.label = label;
+      const value = occurrenceValue(key, record[key]);
+      const element = document.createElement(key === 'oid' ? 'button' : 'span');
+      element.className = 'occurrence-cell-value';
+      element.textContent = value || '—';
+      if (value) element.title = value;
+      if (key === 'oid') {
+        element.type = 'button';
+        element.classList.add('occurrence-open');
+        element.setAttribute('aria-label', 'Abrir detalhes do OID ' + value);
+      } else if (value && key === 'area') {
+        element.classList.add('occurrence-badge', 'badge-area');
+      } else if (value && key === 'status') {
+        const status = value.trim().toLowerCase();
+        const badge = status === 'finalizado' ? 'badge-done'
+          : status === 'executando' ? 'badge-open'
+          : status === 'cancelado' ? 'badge-cancelled' : 'badge-area';
+        element.classList.add('occurrence-badge', badge);
+      }
+      cell.append(element);
+    }
+    row.addEventListener('click', () => openOccurrence(record, row.querySelector('button')));
+    return row;
+  });
+  byId('occurrences').replaceChildren(...elements);
+}
+
+function renderOccurrenceFields(fields) {
+  const elements = fields.flatMap(([label, value]) => {
+    const item = document.createElement('div');
+    const term = document.createElement('dt');
+    const description = document.createElement('dd');
+    term.textContent = label;
+    description.textContent = value || '—';
+    if (description.textContent.length > 120 || description.textContent.includes(String.fromCharCode(10))) {
+      item.className = 'occurrence-field-wide';
+    }
+    item.append(term, description);
+    return [item];
+  });
+  byId('occurrence-fields').replaceChildren(...elements);
+}
+
+async function openOccurrence(record, trigger) {
+  const dialog = byId('occurrence-details');
+  const requestId = ++detailRequest;
+  byId('occurrence-title').textContent = 'Ocorrência ' + (record.numero || record.oid);
+  renderOccurrenceFields(occurrenceColumns.map(([key, label]) => [label, occurrenceValue(key, record[key])]));
+  byId('occurrence-login').hidden = managementAuthorized;
+  notice('occurrence-note', managementAuthorized ? 'Carregando os 19 campos…' : '');
+  dialog.showModal();
+  dialog.addEventListener('close', () => {
+    detailRequest++;
+    byId('occurrence-fields').replaceChildren();
+    if (trigger?.isConnected && !byId('indicadores').hidden) trigger.focus();
+  }, { once: true });
+  if (!managementAuthorized) return;
+
+  try {
+    const { valores } = await request('detalhes', { oid: record.oid });
+    if (!dialog.open || requestId !== detailRequest) return;
+    if (!Array.isArray(valores) || valores.length !== columns.length) {
+      throw new Error('Os detalhes completos desta ocorrência estão indisponíveis.');
+    }
+    const dates = new Set([8, 9, 12]);
+    renderOccurrenceFields(columns.map((label, i) => [
+      i === 18 ? 'OID' : label,
+      dates.has(i) ? occurrenceValue('data', valores[i]) : valores[i]
+    ]));
+    notice('occurrence-note');
+  } catch (error) {
+    if (!dialog.open || requestId !== detailRequest) return;
+    if (error.status === 401) {
+      updateLockUI(false);
+      byId('occurrence-login').hidden = false;
+      notice('occurrence-note', 'Sua sessão de gestão expirou. Entre novamente para ver todos os campos.', true);
+    } else {
+      notice('occurrence-note', error.message, true);
+    }
+  }
+}
+
+byId('occurrence-login').addEventListener('click', () => byId('occurrence-details').close());
+
 function updateLockUI(authorized) {
+  managementAuthorized = authorized;
   const lockWrap = byId('envio-lock');
   const closedIcon = byId('envio-lock-closed');
   const openIcon = byId('envio-lock-open');
@@ -761,6 +861,15 @@ function renderSortHeaders() {
   });
 }
 
+const mobileSort = byId('mobile-sort-field');
+for (const [key, label] of occurrenceColumns) mobileSort.add(new Option(label, key));
+mobileSort.addEventListener('change', () => {
+  byId('recent').querySelector('[data-sort="' + mobileSort.value + '"]').click();
+});
+byId('mobile-sort-direction').addEventListener('click', () => {
+  byId('recent').querySelector('[data-sort="' + filters.ordem + '"]').click();
+});
+
 function renderOccurrencesTable(result) {
   const totalBase = Number(result.total || 0);
   const totalFiltrado = Number(result.totalFiltrado ?? totalBase);
@@ -770,6 +879,8 @@ function renderOccurrencesTable(result) {
   const totalPaginas = Number(result.totalPaginas || 1);
 
   renderSortHeaders();
+  byId('mobile-sort-field').value = filters.ordem;
+  byId('mobile-sort-direction').textContent = filters.direcao === 'asc' ? 'Crescente ↑' : 'Decrescente ↓';
 
   byId('results-summary').textContent =
     `${numberFormat.format(totalFiltrado)} ${totalFiltrado === 1 ? 'ocorrência encontrada' : 'ocorrências encontradas'}`;
@@ -778,6 +889,7 @@ function renderOccurrencesTable(result) {
   const scrollEl = byId('table-scroll');
   const paginationEl = byId('pagination');
 
+  byId('mobile-sort-field').parentElement.hidden = !rows.length;
   if (!rows.length) {
     scrollEl.hidden = true;
     paginationEl.hidden = true;
@@ -792,18 +904,7 @@ function renderOccurrencesTable(result) {
   emptyEl.hidden = true;
   scrollEl.hidden = false;
 
-  fillTable('occurrences', rows.map((record) => [
-    record.oid,
-    record.numero,
-    formatDate(record.data),
-    record.tipo,
-    record.subtipo,
-    record.endereco,
-    record.status,
-    record.area,
-    record.motivo,
-    record.acionador
-  ]), [5, 8, 9]);
+  fillOccurrenceRows(rows);
 
   const startItem = (pagina - 1) * tamanhoPagina + 1;
   const endItem = Math.min(totalFiltrado, startItem + rows.length - 1);
@@ -905,6 +1006,7 @@ async function loadHistory() {
 }
 
 async function route() {
+  if (byId('occurrence-details').open) byId('occurrence-details').close();
   const admin = location.hash === '#envio';
   byId('indicadores').hidden = admin;
   byId('envio').hidden = !admin;

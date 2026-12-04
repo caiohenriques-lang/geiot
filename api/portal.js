@@ -3,9 +3,9 @@ import { readFileSync } from 'node:fs';
 
 const packageVersion = (() => {
   try {
-    return JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version || '0.2.7';
+    return JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version || '0.2.8';
   } catch {
-    return '0.2.7';
+    return '0.2.8';
   }
 })();
 
@@ -413,6 +413,8 @@ function memoryDatabase(acao, entrada = {}) {
     return total <= 10;
   }
 
+  if (acao === 'detalhes') return { valores: mem.ocorrencias.get(entrada.oid)?.dados ?? null };
+
   if (acao === 'painel') {
     let atualizado = null;
     for (const imp of mem.importacoes.values()) {
@@ -738,7 +740,8 @@ async function database(acao, entrada = {}) {
   if (key.startsWith('sb_publishable_')) throw databaseError('CHAVE');
   let url;
   try {
-    url = new URL('/rest/v1/rpc/geiot_portal', supabaseUrl());
+    const rpc = acao === 'detalhes' ? 'geiot_ocorrencia_detalhes' : 'geiot_portal';
+    url = new URL('/rest/v1/rpc/' + rpc, supabaseUrl());
     if (url.protocol !== 'https:' || url.username || url.password) throw new Error();
   } catch {
     throw databaseError('URL');
@@ -750,7 +753,7 @@ async function database(acao, entrada = {}) {
     response = await fetch(url, {
       method: 'POST',
       headers,
-      body: JSON.stringify({ acao, entrada }),
+      body: JSON.stringify(acao === 'detalhes' ? { p_oid: entrada.oid } : { acao, entrada }),
       redirect: 'error',
       signal: AbortSignal.timeout(45000)
     });
@@ -873,6 +876,14 @@ export default async function handler(req, res) {
       return res.json({ autorizado: false });
     }
     if (!signedIn(req)) return res.status(401).json({ erro: 'Entre na área de gestão.' });
+    if (data.acao === 'detalhes') {
+      if (typeof data.oid !== 'string' || !/^[1-9][0-9]{0,29}$/.test(data.oid)) {
+        return res.status(400).json({ erro: 'OID inválido.' });
+      }
+      const { valores } = await database('detalhes', { oid: data.oid });
+      if (!valores) return res.status(404).json({ erro: 'Ocorrência não encontrada.' });
+      return res.json({ valores });
+    }
     if (!allowedActions.has(data.acao) || !validInput(data.acao, data)) {
       return res.status(400).json({ erro: 'Dados de importação inválidos.' });
     }

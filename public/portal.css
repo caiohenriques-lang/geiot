@@ -892,13 +892,11 @@ th {
   white-space: nowrap;
 }
 
-#recent .scroll {
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-}
+#recent .scroll { min-width: 0; }
 
 #recent table {
   width: 100%;
+  table-layout: fixed;
   background: #ffffff;
   text-align: center;
   font-size: .6875rem;
@@ -912,7 +910,7 @@ th {
   text-align: center;
   vertical-align: middle;
   border-bottom: 1px solid #edf1f5;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 #recent th {
@@ -928,7 +926,8 @@ th {
   justify-content: center;
   gap: .25rem;
   width: 100%;
-  padding: .2rem .3rem;
+  padding: .2rem .12rem;
+  white-space: normal;
   border: 0;
   border-radius: .35rem;
   background: transparent;
@@ -985,16 +984,111 @@ th {
   font-variant-numeric: tabular-nums;
 }
 
-.occurrence-wrap {
+#recent th:nth-child(1) { width: 8%; }
+#recent th:nth-child(2) { width: 5%; }
+#recent th:nth-child(3) { width: 11%; }
+#recent th:nth-child(4) { width: 10%; }
+#recent th:nth-child(5) { width: 11%; }
+#recent th:nth-child(6) { width: 14%; }
+#recent th:nth-child(7) { width: 8%; }
+#recent th:nth-child(8) { width: 7%; }
+#recent th:nth-child(9) { width: 14%; }
+#recent th:nth-child(10) { width: 12%; }
+
+#recent tbody tr { cursor: pointer; }
+#recent tbody tr:hover td,
+#recent tbody tr:focus-within td { background: #f5f8fc; }
+
+.occurrence-cell-value {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
+}
+
+#recent .occurrence-open {
+  display: inline-block;
+  max-width: 100%;
+  padding: .1rem .2rem;
+  background: transparent;
+  color: #1d4ed8;
+  text-decoration: underline;
+  text-underline-offset: .15em;
   overflow-wrap: anywhere;
-  white-space: normal;
-  width: clamp(7rem, 13vw, 11rem);
-  max-height: 2.7em;
-  margin-inline: auto;
+}
+
+#recent .occurrence-open:hover,
+#recent .occurrence-open:focus-visible { background: #e8effd; }
+
+.occurrence-badge {
+  display: inline-block;
+  max-width: 100%;
+  border: 1px solid transparent;
+  border-radius: .85rem;
+  padding: .08rem .35rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+}
+.badge-area { background: #f1f5f9; border-color: #e2e8f0; color: #334155; border-radius: .3rem; }
+.badge-done { background: #d9fae9; border-color: #c2efda; color: #166344; }
+.badge-open { background: #fff3cc; border-color: #f6e6a6; color: #854a0e; }
+.badge-cancelled { background: #fce9e9; border-color: #f6d8db; color: #8b303a; }
+
+.mobile-table-sort { display: none; }
+
+.occurrence-details {
+  width: min(44rem, calc(100% - 1.5rem));
+  max-height: 85dvh;
+  padding: 1rem;
+  border: 1px solid #e2e8f0;
+  border-radius: .85rem;
+  background: white;
+  color: #0f172a;
+  box-shadow: 0 12px 36px #0f172a30;
+  overflow: auto;
+}
+.occurrence-details::backdrop { background: #0f172a80; }
+.occurrence-detail-header { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.occurrence-detail-header h2 { margin: 0; overflow-wrap: anywhere; font-size: 1.1rem; }
+.occurrence-detail-note { margin: .5rem 0 0; }
+.occurrence-detail-note:empty { display: none; }
+.occurrence-login { display: inline-block; margin: .6rem 0 0; color: #1d4ed8; }
+.occurrence-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: .45rem;
+  margin: .75rem 0 0;
+}
+.occurrence-fields > div { min-width: 0; padding: .5rem; border-radius: .4rem; background: #f8fafc; }
+.occurrence-fields dt { color: #475569; font-size: .72rem; font-weight: 650; }
+.occurrence-fields dd { margin: .2rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.occurrence-field-wide { grid-column: 1 / -1; }
+
+@media (max-width: 760px) {
+  .mobile-table-sort { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .35rem; margin-bottom: .5rem; }
+  .mobile-table-sort label, .mobile-table-sort button, .mobile-table-sort select { font-size: .75rem; }
+  .mobile-table-sort button { padding-inline: .4rem; }
+  #recent table, #recent tbody { display: block; width: 100%; }
+  #recent thead { display: none; }
+  #recent tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border: 1px solid #e2e8f0;
+    border-radius: .5rem;
+    margin-bottom: .45rem;
+    padding: .2rem;
+  }
+  #recent td {
+    display: grid;
+    justify-items: center;
+    align-content: start;
+    min-width: 0;
+    border: 0;
+    gap: .15rem;
+  }
+  #recent td::before { content: attr(data-label); color: #475569; font-size: .65rem; font-weight: 650; }
+  #recent td:nth-child(6), #recent td:nth-child(9) { grid-column: 1 / -1; }
 }
 
 .pagination {
