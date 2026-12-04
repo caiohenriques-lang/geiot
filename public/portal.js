@@ -154,8 +154,8 @@ function updateLockUI(authorized) {
   const closedIcon = byId('envio-lock-closed');
   const openIcon = byId('envio-lock-open');
   lockWrap.classList.toggle('is-unlocked', authorized);
-  closedIcon.hidden = authorized;
-  openIcon.hidden = !authorized;
+  closedIcon.toggleAttribute('hidden', authorized);
+  openIcon.toggleAttribute('hidden', !authorized);
   const label = authorized ? 'Sessão de gestão autorizada' : 'Área protegida por senha';
   lockWrap.title = label;
   lockWrap.setAttribute('aria-label', label);
