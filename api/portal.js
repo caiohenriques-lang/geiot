@@ -30,19 +30,56 @@ function setSession(res, enabled) {
     (enabled ? sessionLength : 0) + secure);
 }
 
+function supabaseKey() {
+  return (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+}
+
+function databaseError(code, status) {
+  const messages = {
+    URL: 'Confira a URL do projeto Supabase na Vercel.',
+    CONEXAO: 'A função da Vercel não conseguiu acessar o Supabase. Confira a URL e se o projeto está ativo.',
+    CHAVE: 'O Supabase recusou a chave ou a permissão da API. Confira se a chave pertence ao mesmo projeto e é de servidor.',
+    MIGRACAO: 'A função geiot_portal não foi encontrada. Confira se a migração foi executada no Supabase conectado.',
+    API: 'Confira se a Data API do Supabase está ativa e se o esquema public está exposto.',
+    SUPABASE: 'O Supabase retornou um erro. Consulte os logs da função na Vercel.'
+  };
+  console.error('GEIOT Supabase', { code, status });
+  return Object.assign(new Error(messages[code]), { status: 502, code });
+}
+
 async function database(acao, entrada = {}) {
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  const url = new URL('/rest/v1/rpc/geiot_portal', process.env.SUPABASE_URL);
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: { apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ acao, entrada }),
-    signal: AbortSignal.timeout(45000)
-  });
-  const result = await response.json();
-  if (response.ok) return result;
-  if (result.code === 'P0001') throw Object.assign(new Error(result.message), { status: 409 });
-  throw new Error('Falha na comunicação com a base. Confira a configuração ou tente novamente.');
+  const key = supabaseKey();
+  if (key.startsWith('sb_publishable_')) throw databaseError('CHAVE');
+  let url;
+  try {
+    url = new URL('/rest/v1/rpc/geiot_portal', process.env.SUPABASE_URL.trim());
+    if (url.protocol !== 'https:' || url.username || url.password) throw new Error();
+  } catch {
+    throw databaseError('URL');
+  }
+  const headers = { apikey: key, 'Content-Type': 'application/json' };
+  if (!key.startsWith('sb_secret_')) headers.Authorization = 'Bearer ' + key;
+  let response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ acao, entrada }),
+      redirect: 'error',
+      signal: AbortSignal.timeout(45000)
+    });
+  } catch {
+    throw databaseError('CONEXAO');
+  }
+  const result = await response.json().catch(() => null);
+  if (response.ok && result !== null) return result;
+  if (result?.code === 'P0001') throw Object.assign(new Error(result.message), { status: 409 });
+  if (result?.code === 'PGRST202') throw databaseError('MIGRACAO', response.status);
+  if (result?.code === 'PGRST106' || response.status === 404) throw databaseError('API', response.status);
+  if ([401, 403].includes(response.status) || result?.code === '42501') {
+    throw databaseError('CHAVE', response.status);
+  }
+  throw databaseError('SUPABASE', response.status);
 }
 
 function validInput(action, data) {
@@ -70,7 +107,7 @@ export default async function handler(req, res) {
     return res.status(405).json({ erro: 'Método inválido.' });
   }
   try {
-    if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    if (!process.env.SUPABASE_URL || !supabaseKey() ||
         !process.env.GEIOT_PASSWORD || !process.env.GEIOT_SESSION_SECRET) {
       return res.status(503).json({ erro: 'A conexão com a base do portal ainda precisa ser configurada.' });
     }
@@ -106,6 +143,9 @@ export default async function handler(req, res) {
     return res.json(await database(data.acao, data));
   } catch (error) {
     if (error.status === 409) return res.status(409).json({ erro: error.message });
+    if (error.status === 502 && error.code) {
+      return res.status(502).json({ erro: error.message + ' (' + error.code + ')', codigo: error.code });
+    }
     return res.status(502).json({ erro: 'Falha na comunicação com a base. Confira a configuração ou tente novamente.' });
   }
 }
