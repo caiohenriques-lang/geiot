@@ -1,0 +1,8 @@
+.env*
+.vercel/
+node_modules/
+*.xls
+*.xlsx
+
+/public/logo_pbh_bhtrans.png
+/public/vendor/xlsx.full.min.js

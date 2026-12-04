@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#26282b">
+  <title>Portal GEIOT | BHTRANS</title>
+  <link rel="stylesheet" href="/portal.css">
+  <script defer src="/vendor/xlsx.full.min.js"></script>
+  <script type="module" src="/portal.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap header-inner">
+      <div>
+        <h1>GERÊNCIA DE INTEGRAÇÃO DA OPERAÇÃO DE TRÁFEGO - GEIOT</h1>
+        <p class="subtitle">Portal GEIOT</p>
+        <p class="credit">Desenvolvido por Caio Henriques de O. L. Cordeiro</p>
+      </div>
+      <img src="/logo_pbh_bhtrans.png" alt="BHTRANS e Prefeitura de Belo Horizonte">
+    </div>
+  </header>
+  <nav aria-label="Módulos">
+    <div class="wrap tabs">
+      <a href="#indicadores" id="tab-indicadores">Indicadores</a>
+      <a href="#envio" id="tab-envio">Envio de XLS</a>
+    </div>
+  </nav>
+  <main class="wrap">
+    <section id="indicadores">
+      <h2>Indicadores</h2>
+      <p id="panel-status" role="status">Carregando indicadores…</p>
+      <div id="metrics" class="metrics" hidden>
+        <article class="card"><span>Ocorrências na base</span><strong id="total"></strong></article>
+        <article class="card"><span>Última importação</span><strong id="updated"></strong></article>
+      </div>
+      <section id="recent" class="card table-card" hidden>
+        <h3>Ocorrências recentes</h3>
+        <div class="scroll">
+          <table><thead><tr><th>Nº</th><th>Data de criação</th><th>Status</th><th>Tipo</th><th>Usuário criador</th><th>Usuário acionador</th></tr></thead><tbody id="occurrences"></tbody></table>
+        </div>
+      </section>
+    </section>
+    <section id="envio" hidden>
+      <h2>Envio de XLS</h2>
+      <p id="admin-status" role="status" aria-live="polite"></p>
+      <form id="login" class="card form-card" hidden>
+        <h3>Acesso à gestão</h3>
+        <label>Senha <input name="senha" type="password" required autocomplete="current-password"></label>
+        <button>Entrar</button>
+      </form>
+      <div id="admin" hidden>
+        <form id="upload" class="card form-card">
+          <h3>Relatório de ocorrências</h3>
+          <label>Arquivo original (.xls) <input type="file" name="arquivo" accept=".xls" required></label>
+          <label>Data e hora da exportação (Belo Horizonte)
+            <input type="datetime-local" name="exportado" min="2026-01-01T00:00" step="1" required>
+          </label>
+          <button>Comparar com a base</button>
+        </form>
+        <section id="preview" class="card form-card" hidden>
+          <h3>Prévia da importação</h3>
+          <dl id="comparison" class="comparison"></dl>
+          <div class="actions">
+            <button id="refresh" class="secondary">Recalcular prévia</button>
+            <button id="apply">Confirmar importação</button>
+          </div>
+        </section>
+        <section class="card table-card">
+          <h3>Histórico de importações</h3>
+          <p id="history-status"></p>
+          <div class="scroll">
+            <table><thead><tr><th>Arquivo</th><th>Exportação</th><th>Importação</th><th>Novos</th><th>Alterados</th></tr></thead><tbody id="history"></tbody></table>
+          </div>
+        </section>
+        <button id="logout" class="secondary">Sair da gestão</button>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <div class="wrap footer-inner">
+      <span>Desenvolvido por Caio Henriques de O. L. Cordeiro</span>
+      <details><summary>Versão 0.1.0</summary><p>Importação de ocorrências por OID e painel inicial.</p></details>
+    </div>
+  </footer>
+</body>
+</html>
