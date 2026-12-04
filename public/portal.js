@@ -28,9 +28,15 @@ const formatYmd = (ymd) => (ymd ? dayFormat.format(new Date(ymd + 'T00:00:00Z'))
 
 const VERSIONS = [
   {
-    version: 'v0.2.3',
+    version: 'v0.2.4',
     date: '04/12/2026',
     isLatest: true,
+    tag: 'Tela de acesso ao envio de XLS',
+    changes: ['Cartão centralizado de acesso à gestão, com controle de visibilidade da senha e mensagens de erro mais claras.']
+  },
+  {
+    version: 'v0.2.3',
+    date: '04/12/2026',
     tag: 'Painel alinhado e tabela compacta',
     changes: [
       'Cartões de filtros e proporção com a mesma altura no desktop.',
@@ -135,8 +141,13 @@ async function request(acao, data = {}, query = '') {
     body: JSON.stringify({ acao, ...data })
   } : {};
   const response = await fetch('/api/portal' + query, options);
-  const result = await response.json();
-  if (!response.ok) throw Object.assign(new Error(result.erro || 'Erro na requisição.'), { status: response.status });
+  const result = await response.json().catch(() => {
+    throw Object.assign(
+      new Error('O portal recebeu uma resposta inesperada do servidor. Tente novamente.'),
+      { status: response.status }
+    );
+  });
+  if (!response.ok) throw Object.assign(new Error(result?.erro || 'Erro na requisição.'), { status: response.status });
   return result;
 }
 
@@ -843,6 +854,7 @@ async function loadPanel() {
 function showAdmin(authorized) {
   updateLockUI(authorized);
   byId('login').hidden = authorized;
+  byId('envio-heading').hidden = !authorized;
   byId('admin').hidden = !authorized;
   if (!authorized) {
     byId('upload').reset();
@@ -873,9 +885,11 @@ async function route() {
   byId('tab-' + (admin ? 'envio' : 'indicadores')).setAttribute('aria-current', 'page');
 
   if (!admin) {
+    resetPasswordVisibility();
     refreshSessionBadge();
     return loadPanel();
   }
+  notice('admin-status');
   try {
     const authorized = await refreshSessionBadge();
     showAdmin(authorized);
@@ -1168,11 +1182,27 @@ document.addEventListener('keydown', (event) => {
 });
 
 // Envio de XLS e Autenticação
+function setPasswordVisibility(visible) {
+  const toggle = byId('toggle-password');
+  byId('login-password').type = visible ? 'text' : 'password';
+  toggle.setAttribute('aria-pressed', String(visible));
+  toggle.setAttribute('aria-label', visible ? 'Ocultar senha' : 'Mostrar senha');
+}
+
+function resetPasswordVisibility() {
+  byId('login-password').value = '';
+  setPasswordVisibility(false);
+}
+
+byId('toggle-password').addEventListener('click', () => {
+  setPasswordVisibility(byId('login-password').type === 'password');
+});
+
 byId('login').addEventListener('submit', (event) => {
   event.preventDefault();
   const { senha } = event.currentTarget.elements;
   const password = senha.value;
-  senha.value = '';
+  resetPasswordVisibility();
   run(async () => {
     await request('login', { senha: password });
     showAdmin(true);

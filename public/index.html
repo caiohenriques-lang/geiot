@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#26282b">
   <title>Portal GEIOT | BHTRANS</title>
-  <link rel="icon" href="/favicon.ico?v=0.2.3" sizes="16x16 32x32 48x48 64x64">
+  <link rel="icon" href="/favicon.ico?v=0.2.4" sizes="16x16 32x32 48x48 64x64">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/geiot-app-192.png">
   <link rel="stylesheet" href="/portal.css">
@@ -249,23 +249,33 @@
     </section>
 
     <section id="envio" hidden>
-      <h2>Envio de XLS</h2>
+      <h2 id="envio-heading" hidden>Envio de XLS</h2>
       <p id="admin-status" class="status-msg" role="status" aria-live="polite"></p>
-      <form id="login" class="card form-card auth-card" hidden>
+      <form id="login" class="card auth-card" aria-labelledby="login-title" hidden>
         <div class="auth-card-head">
           <span class="auth-badge" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+              <rect x="3" y="11" width="18" height="11" rx="2"></rect>
               <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
             </svg>
           </span>
-          <div>
-            <h3>Acesso à gestão</h3>
-            <p class="auth-sub">Informe a senha compartilhada para enviar relatórios e confirmar importações.</p>
-          </div>
+          <span class="auth-restricted">Acesso restrito</span>
+          <h2 id="login-title">Envio de XLS</h2>
         </div>
-        <label>Senha <input name="senha" type="password" required autocomplete="current-password"></label>
-        <button type="submit">Entrar</button>
+        <label for="login-password">Senha de autorização</label>
+        <div class="auth-password">
+          <svg class="auth-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a5 5 0 0 1-6.8 4.7L8 19H4v-4l6.3-6.3A5 5 0 1 1 21 8Z"></path><path d="M16 7h.01"></path></svg>
+          <input id="login-password" name="senha" type="password" required autocomplete="current-password">
+          <button id="toggle-password" type="button" aria-label="Mostrar senha" aria-controls="login-password" aria-pressed="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Z"></path><circle cx="12" cy="12" r="2.5"></circle></svg>
+          </button>
+        </div>
+        <button class="auth-submit" type="submit">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+          Acessar módulo
+        </button>
+        <a class="auth-back" href="#indicadores">← Voltar aos Indicadores</a>
+        <p class="auth-note">A autorização expira após 4 horas ou ao sair da gestão.</p>
       </form>
 
       <div id="admin" hidden>
@@ -311,7 +321,7 @@
               <circle cx="6" cy="18" r="3"></circle>
               <path d="M18 9a9 9 0 0 1-9 9"></path>
             </svg>
-            <span id="app-version" class="mono-bold">v0.2.3</span>
+            <span id="app-version" class="mono-bold">v0.2.4</span>
             <span class="status-dot" title="Versão mais recente instalada"></span>
           </button>
 
