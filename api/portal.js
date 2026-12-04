@@ -3,9 +3,9 @@ import { readFileSync } from 'node:fs';
 
 const packageVersion = (() => {
   try {
-    return JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version || '0.2.0';
+    return JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version || '0.2.1';
   } catch {
-    return '0.2.0';
+    return '0.2.1';
   }
 })();
 
@@ -47,6 +47,13 @@ function addDaysYmd(ymd, days) {
   return d.toISOString().slice(0, 10);
 }
 
+const SORT_COLUMNS = new Set([
+  'oid', 'numero', 'data', 'tipo', 'subtipo', 'status', 'area', 'motivo', 'criador', 'acionador'
+]);
+const SORT_DIRECTIONS = new Set(['asc', 'desc']);
+const ptCollatorBase = new Intl.Collator('pt-BR', { sensitivity: 'base' });
+const ptCollatorFull = new Intl.Collator('pt-BR');
+
 function parsePainelParams(query = {}) {
   const cleanText = (val) => {
     if (typeof val !== 'string') return null;
@@ -74,6 +81,18 @@ function parsePainelParams(query = {}) {
       : [];
   const statuses = Array.from(new Set(rawStatuses.map(cleanText).filter(Boolean)));
 
+  const rawOrdem = cleanText(query.ordem);
+  const ordem = rawOrdem ? rawOrdem.toLowerCase() : 'data';
+  if (!SORT_COLUMNS.has(ordem)) {
+    throw Object.assign(new Error('Coluna de ordenação inválida.'), { status: 400 });
+  }
+
+  const rawDirecao = cleanText(query.direcao);
+  const direcao = rawDirecao ? rawDirecao.toLowerCase() : (ordem === 'data' ? 'desc' : 'asc');
+  if (!SORT_DIRECTIONS.has(direcao)) {
+    throw Object.assign(new Error('Direção de ordenação inválida.'), { status: 400 });
+  }
+
   const paginaRaw = Number.parseInt(String(query.pagina ?? '1'), 10);
   const tamanhoRaw = Number.parseInt(String(query.tamanho ?? '25'), 10);
   const pagina = Number.isFinite(paginaRaw) && paginaRaw >= 1 ? paginaRaw : 1;
@@ -87,6 +106,8 @@ function parsePainelParams(query = {}) {
     statuses,
     area: cleanText(query.area),
     motivo: cleanText(query.motivo),
+    ordem,
+    direcao,
     pagina,
     tamanho
   };
@@ -281,6 +302,86 @@ function aggregateCounts(items, keyFn) {
     });
 }
 
+function normTrim(valor) {
+  if (valor === null || valor === undefined) return '';
+  return String(valor).trim();
+}
+
+function comparePortugueseText(a, b) {
+  const base = ptCollatorBase.compare(a, b);
+  if (base !== 0) return base;
+  return ptCollatorFull.compare(a, b);
+}
+
+function compareOidTieBreaker(oidA, oidB) {
+  const sA = normTrim(oidA);
+  const sB = normTrim(oidB);
+  const nA = /^\d+$/.test(sA);
+  const nB = /^\d+$/.test(sB);
+  if (nA !== nB) return nA ? -1 : 1;
+  if (nA && nB) {
+    const bA = BigInt(sA);
+    const bB = BigInt(sB);
+    if (bA !== bB) return bA < bB ? -1 : 1;
+  }
+  return sA < sB ? -1 : sA > sB ? 1 : 0;
+}
+
+function getRowSortValue(row, ordem) {
+  switch (ordem) {
+    case 'oid': return row.oid;
+    case 'numero': return row.numero;
+    case 'data': return row.data;
+    case 'tipo': return row.tipoRaw;
+    case 'subtipo': return row.subtipoRaw;
+    case 'status': return row.statusRaw;
+    case 'area': return row.areaRaw;
+    case 'motivo': return row.motivoRaw;
+    case 'criador': return row.criador;
+    case 'acionador': return row.acionador;
+    default: return row.data;
+  }
+}
+
+function compareOcorrencias(a, b, ordem, direcao) {
+  const strA = normTrim(getRowSortValue(a, ordem));
+  const strB = normTrim(getRowSortValue(b, ordem));
+  const emptyA = strA === '';
+  const emptyB = strB === '';
+  if (emptyA !== emptyB) return emptyA ? 1 : -1;
+  if (emptyA && emptyB) return compareOidTieBreaker(a.oid, b.oid);
+
+  const dir = direcao === 'asc' ? 1 : -1;
+
+  if (ordem === 'data') {
+    const tsA = Date.parse(strA);
+    const tsB = Date.parse(strB);
+    const validA = Number.isFinite(tsA);
+    const validB = Number.isFinite(tsB);
+    if (validA !== validB) return validA ? -1 : 1;
+    if (validA && validB && tsA !== tsB) {
+      return (tsA < tsB ? -1 : 1) * dir;
+    }
+    return compareOidTieBreaker(a.oid, b.oid);
+  }
+
+  if (ordem === 'oid' || ordem === 'numero') {
+    const numA = /^\d+$/.test(strA);
+    const numB = /^\d+$/.test(strB);
+    if (numA !== numB) return numA ? -1 : 1;
+    if (numA && numB) {
+      const bA = BigInt(strA);
+      const bB = BigInt(strB);
+      if (bA !== bB) return (bA < bB ? -1 : 1) * dir;
+      return compareOidTieBreaker(a.oid, b.oid);
+    }
+  }
+
+  const textCmp = comparePortugueseText(strA, strB);
+  if (textCmp !== 0) return textCmp * dir;
+  return compareOidTieBreaker(a.oid, b.oid);
+}
+
 function memoryDatabase(acao, entrada = {}) {
   seedDevPreviewData();
   const now = Date.now();
@@ -388,14 +489,10 @@ function memoryDatabase(acao, entrada = {}) {
       return true;
     });
 
-    filtradas.sort((a, b) => {
-      if (a.data !== b.data) {
-        if (!a.data) return 1;
-        if (!b.data) return -1;
-        return b.data < a.data ? -1 : 1;
-      }
-      return a.oid < b.oid ? -1 : a.oid > b.oid ? 1 : 0;
-    });
+    const ordem = SORT_COLUMNS.has(entrada.ordem) ? entrada.ordem : 'data';
+    const direcao = SORT_DIRECTIONS.has(entrada.direcao) ? entrada.direcao : (ordem === 'data' ? 'desc' : 'asc');
+
+    filtradas.sort((a, b) => compareOcorrencias(a, b, ordem, direcao));
 
     const tamanhoPagina = Math.min(100, Math.max(1, Number(entrada.tamanho) || 25));
     const totalFiltrado = filtradas.length;
@@ -431,6 +528,7 @@ function memoryDatabase(acao, entrada = {}) {
       pagina,
       tamanhoPagina,
       totalPaginas,
+      ordenacao: { ordem, direcao },
       ocorrencias,
       graficos: {
         porTipo: aggregateCounts(filtradas, (r) => r.tipoVal),
@@ -712,6 +810,12 @@ export default async function handler(req, res) {
         throw Object.assign(
           new Error('A migração supabase/002_indicadores.sql está pendente no Supabase conectado.'),
           { status: 502, code: 'MIGRACAO_002' }
+        );
+      }
+      if (!data.ordenacao) {
+        throw Object.assign(
+          new Error('A migração supabase/003_ordenacao.sql está pendente no Supabase conectado.'),
+          { status: 502, code: 'MIGRACAO_003' }
         );
       }
       return res.json({ ...data, versao: packageVersion });
