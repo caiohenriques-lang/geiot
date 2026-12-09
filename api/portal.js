@@ -3,9 +3,9 @@ import { readFileSync } from 'node:fs';
 
 const packageVersion = (() => {
   try {
-    return JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version || '0.3.10';
+    return JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version || '0.3.11';
   } catch {
-    return '0.3.10';
+    return '0.3.11';
   }
 })();
 
@@ -113,6 +113,15 @@ function parsePainelParams(query = {}) {
   const pagina = Number.isFinite(paginaRaw) && paginaRaw >= 1 ? paginaRaw : 1;
   const tamanho = Number.isFinite(tamanhoRaw) ? Math.min(100, Math.max(1, tamanhoRaw)) : 15;
 
+  // Keep the scalar value for callers using the previous SQL migration.
+  const dimensions = {};
+  for (const key of ['tipo', 'subtipo', 'area', 'motivo']) {
+    const raw = Array.isArray(query[key]) ? query[key] : [query[key]];
+    const values = [...new Set(raw.map(cleanText).filter(Boolean))];
+    dimensions[key] = values[0] || null;
+    if (values.length > 1) dimensions[key + 'Valores'] = values;
+  }
+
   return {
     dataInicio: dataInicio || null,
     dataFim: dataFim || null,
@@ -120,11 +129,8 @@ function parsePainelParams(query = {}) {
     horaFim,
     oid: cleanText(query.oid),
     busca: cleanText(query.busca),
-    tipo: cleanText(query.tipo),
-    subtipo: cleanText(query.subtipo),
+    ...dimensions,
     statuses,
-    area: cleanText(query.area),
-    motivo: cleanText(query.motivo),
     ordem,
     direcao,
     pagina,
@@ -497,16 +503,21 @@ function memoryDatabase(acao, entrada = {}) {
     }
 
     const termos = normalizeSearch(entrada.busca).split(/\s+/).filter(Boolean);
+    const tipoValues = new Set(entrada.tipoValores || [entrada.tipo]);
+    const subtipoValues = new Set(entrada.subtipoValores || [entrada.subtipo]);
+    const areaValues = new Set(entrada.areaValores || [entrada.area]);
+    const motivoValues = new Set(entrada.motivoValores || [entrada.motivo]);
+
     const filtradas = allBase.filter((row) => {
       if (entrada.oid && normTrim(row.oid) !== entrada.oid) return false;
       if (tsIni !== null) {
         if (!Number.isFinite(row.dataTs) || row.dataTs < tsIni || row.dataTs >= tsFimExcl) return false;
       }
-      if (entrada.tipo && row.tipoVal !== entrada.tipo) return false;
-      if (entrada.subtipo && row.subtipoVal !== entrada.subtipo) return false;
+      if (entrada.tipo && !tipoValues.has(row.tipoVal)) return false;
+      if (entrada.subtipo && !subtipoValues.has(row.subtipoVal)) return false;
       if (statusSet && (!row.statusVal || !statusSet.has(row.statusVal))) return false;
-      if (entrada.area && row.areaVal !== entrada.area) return false;
-      if (entrada.motivo && row.motivoVal !== entrada.motivo) return false;
+      if (entrada.area && !areaValues.has(row.areaVal)) return false;
+      if (entrada.motivo && !motivoValues.has(row.motivoVal)) return false;
       if (!termos.length) return true;
       const dataLocal = Number.isFinite(row.dataTs) ? searchDateFormat.format(row.dataTs) : '';
       const encerramentoTs = Date.parse(row.encerramento);
@@ -867,6 +878,14 @@ export default async function handler(req, res) {
         throw Object.assign(
           new Error('A migração supabase/008_horario_filtro.sql está pendente no Supabase conectado.'),
           { status: 502, code: 'MIGRACAO_008' }
+        );
+      }
+      const usesMultipleDimensions = ['tipo', 'subtipo', 'area', 'motivo']
+        .some((key) => params[key + 'Valores']?.length > 1);
+      if (hasSupabaseConfig() && usesMultipleDimensions && data.suportaFiltrosMultiplos !== true) {
+        throw Object.assign(
+          new Error('Execute supabase/009_filtros_multiplos.sql no Supabase para selecionar múltiplas opções.'),
+          { status: 502, code: 'MIGRACAO_009' }
         );
       }
       return res.json({ ...data, versao: packageVersion });

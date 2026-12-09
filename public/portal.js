@@ -29,9 +29,15 @@ const formatYmd = (ymd) => (ymd ? dayFormat.format(new Date(ymd + 'T00:00:00Z'))
 
 const VERSIONS = [
   {
-    version: 'v0.3.10',
+    version: 'v0.3.11',
     date: '09/12/2026',
     isLatest: true,
+    tag: 'Filtros com seleção múltipla',
+    changes: ['Tipo, subtipo, área de atuação e motivo de fechamento aceitam múltiplas opções.']
+  },
+  {
+    version: 'v0.3.10',
+    date: '09/12/2026',
     tag: 'Atalho APP DRO',
     changes: ['APP DRO disponível na navegação, ao lado de Radares GEAPI.']
   },
@@ -222,17 +228,24 @@ let lastOptions = {
   motivos: []
 };
 
+const dimensionFilters = {
+  tipo: { options: 'tipos', label: 'Tipo', empty: 'Todos os tipos' },
+  subtipo: { options: 'subtipos', label: 'Subtipo', empty: 'Todos os subtipos' },
+  area: { options: 'areas', label: 'Área', empty: 'Todas as áreas' },
+  motivo: { options: 'motivos', label: 'Motivo', empty: 'Todos os motivos' },
+};
+
 const filters = {
   dataInicio: '',
   dataFim: '',
   horaInicio: '',
   horaFim: '',
   busca: '',
-  tipo: '',
-  subtipo: '',
+  tipo: [],
+  subtipo: [],
   statuses: [],
-  area: '',
-  motivo: '',
+  area: [],
+  motivo: [],
   ordem: 'data',
   direcao: 'desc',
   pagina: 1
@@ -251,7 +264,7 @@ async function request(acao, data = {}, query = '') {
       { status: response.status }
     );
   });
-  if (!response.ok) throw Object.assign(new Error(result?.erro || 'Erro na requisição.'), { status: response.status });
+  if (!response.ok) throw Object.assign(new Error(result?.erro || 'Erro na requisição.'), { status: response.status, code: result?.codigo });
   return result;
 }
 
@@ -476,13 +489,12 @@ function buildPanelQuery() {
   if (filters.horaInicio) params.set('horaInicio', filters.horaInicio);
   if (filters.horaFim) params.set('horaFim', filters.horaFim);
   if (filters.busca) params.set('busca', filters.busca);
-  if (filters.tipo) params.set('tipo', filters.tipo);
-  if (filters.subtipo) params.set('subtipo', filters.subtipo);
+  for (const key of Object.keys(dimensionFilters)) {
+    for (const value of filters[key]) params.append(key, value);
+  }
   for (const st of filters.statuses) {
     params.append('status', st);
   }
-  if (filters.area) params.set('area', filters.area);
-  if (filters.motivo) params.set('motivo', filters.motivo);
   params.set('ordem', filters.ordem);
   params.set('direcao', filters.direcao);
   params.set('pagina', String(filters.pagina));
@@ -504,30 +516,59 @@ function validateDates() {
 }
 
 function getAvailableSubtypes() {
-  if (filters.tipo && lastOptions.subtiposPorTipo && lastOptions.subtiposPorTipo[filters.tipo]) {
-    return lastOptions.subtiposPorTipo[filters.tipo];
-  }
-  return lastOptions.subtipos || [];
+  const subtypes = lastOptions.subtipos || [];
+  if (!filters.tipo.length) return subtypes;
+  const compatible = new Set(filters.tipo.flatMap((type) =>
+    (lastOptions.subtiposPorTipo?.[type] || []).map((item) => item.valor)
+  ));
+  return subtypes.filter((item) => compatible.has(item.valor));
 }
 
-function populateSelect(selectId, items, defaultLabel, currentValue) {
-  const select = byId(selectId);
-  const options = [];
-  const first = document.createElement('option');
-  first.value = '';
-  first.textContent = defaultLabel;
-  options.push(first);
+function renderDimensionFilters() {
+  for (const [key, config] of Object.entries(dimensionFilters)) {
+    const items = key === 'subtipo' ? getAvailableSubtypes() : lastOptions[config.options] || [];
+    const available = new Set(items.map((item) => item.valor));
+    filters[key] = filters[key].filter((value) => available.has(value));
+    const count = filters[key].length;
+    byId('filter-' + key + '-summary').textContent = count ? count + ' selecionado(s)' : config.empty;
 
-  for (const item of items || []) {
-    const option = document.createElement('option');
-    option.value = item.valor;
-    option.textContent = item.label;
-    options.push(option);
+    const container = byId('filter-' + key).querySelector('.filter-choice-options');
+    const signature = JSON.stringify(items);
+    if (container.dataset.options !== signature) {
+      container.dataset.options = signature;
+      const options = items.map((item) => {
+        const label = document.createElement('label');
+        label.className = 'checkbox-item';
+        const input = document.createElement('input');
+        input.type = 'checkbox';
+        input.value = item.valor;
+        input.addEventListener('change', () => toggleDimension(key, item.valor));
+        const text = document.createElement('span');
+        text.textContent = item.label;
+        label.append(input, text);
+        return label;
+      });
+      if (!options.length) {
+        const empty = document.createElement('span');
+        empty.textContent = 'Nenhuma opção disponível.';
+        options.push(empty);
+      }
+      container.replaceChildren(...options);
+    }
+    for (const input of container.querySelectorAll('input')) {
+      input.checked = filters[key].includes(input.value);
+    }
   }
-  select.replaceChildren(...options);
-  const hasCurrent = Boolean(currentValue && (items || []).some((i) => i.valor === currentValue));
-  select.value = hasCurrent ? currentValue : '';
-  return hasCurrent ? currentValue : '';
+}
+
+function toggleDimension(key, value) {
+  filters[key] = filters[key].includes(value)
+    ? filters[key].filter((selected) => selected !== value)
+    : [...filters[key], value];
+  renderDimensionFilters();
+  renderActiveChips();
+  filters.pagina = 1;
+  loadPanel();
 }
 
 function renderStatusCheckboxes(items) {
@@ -569,11 +610,7 @@ function renderFilterOptions(opcoes) {
   if (!opcoes) return;
   lastOptions = opcoes;
 
-  filters.tipo = populateSelect('filter-tipo', opcoes.tipos, 'Todos os tipos', filters.tipo);
-  const availableSubtypes = getAvailableSubtypes();
-  filters.subtipo = populateSelect('filter-subtipo', availableSubtypes, 'Todos os subtipos', filters.subtipo);
-  filters.area = populateSelect('filter-area', opcoes.areas, 'Todas as áreas', filters.area);
-  filters.motivo = populateSelect('filter-motivo', opcoes.motivos, 'Todos os motivos', filters.motivo);
+  renderDimensionFilters();
 
   const validStatusValues = new Set((opcoes.statuses || []).map((s) => s.valor));
   filters.statuses = filters.statuses.filter((s) => validStatusValues.has(s));
@@ -591,11 +628,11 @@ function hasActiveFilters() {
     filters.dataInicio ||
     filters.dataFim ||
     filters.busca ||
-    filters.tipo ||
-    filters.subtipo ||
+    filters.tipo.length ||
+    filters.subtipo.length ||
     filters.statuses.length ||
-    filters.area ||
-    filters.motivo
+    filters.area.length ||
+    filters.motivo.length
   );
 }
 
@@ -631,26 +668,6 @@ function renderActiveChips() {
       }
     });
   }
-  if (filters.tipo) {
-    chips.push({
-      label: 'Tipo: ' + optionLabel(lastOptions.tipos, filters.tipo),
-      remove: () => {
-        filters.tipo = '';
-        byId('filter-tipo').value = '';
-        const avail = getAvailableSubtypes();
-        populateSelect('filter-subtipo', avail, 'Todos os subtipos', filters.subtipo);
-      }
-    });
-  }
-  if (filters.subtipo) {
-    chips.push({
-      label: 'Subtipo: ' + optionLabel(lastOptions.subtipos, filters.subtipo),
-      remove: () => {
-        filters.subtipo = '';
-        byId('filter-subtipo').value = '';
-      }
-    });
-  }
   for (const st of filters.statuses) {
     chips.push({
       label: 'Status: ' + optionLabel(lastOptions.statuses, st),
@@ -659,23 +676,17 @@ function renderActiveChips() {
       }
     });
   }
-  if (filters.area) {
-    chips.push({
-      label: 'Área: ' + optionLabel(lastOptions.areas, filters.area),
-      remove: () => {
-        filters.area = '';
-        byId('filter-area').value = '';
-      }
-    });
-  }
-  if (filters.motivo) {
-    chips.push({
-      label: 'Motivo: ' + optionLabel(lastOptions.motivos, filters.motivo),
-      remove: () => {
-        filters.motivo = '';
-        byId('filter-motivo').value = '';
-      }
-    });
+
+  for (const [key, config] of Object.entries(dimensionFilters)) {
+    for (const value of filters[key]) {
+      chips.push({
+        label: config.label + ': ' + optionLabel(lastOptions[config.options], value),
+        remove: () => {
+          filters[key] = filters[key].filter((selected) => selected !== value);
+          renderDimensionFilters();
+        }
+      });
+    }
   }
 
   byId('clear-filters').disabled = chips.length === 0;
@@ -711,7 +722,7 @@ function renderActiveChips() {
   container.hidden = false;
 }
 
-function renderBarChart(containerId, items, activeValue, variantClass, onSelect) {
+function renderBarChart(containerId, items, activeValues, variantClass, onSelect) {
   const container = byId(containerId);
   if (!items || !items.length) {
     const empty = document.createElement('p');
@@ -723,8 +734,8 @@ function renderBarChart(containerId, items, activeValue, variantClass, onSelect)
 
   const maxTotal = Math.max(...items.map((item) => item.total), 1);
   const elements = items.map((item) => {
-    const isActive = activeValue === item.valor;
-    const isDimmed = Boolean(activeValue && !isActive);
+    const isActive = activeValues.includes(item.valor);
+    const isDimmed = activeValues.length > 0 && !isActive;
 
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -939,15 +950,7 @@ function renderCharts(graficos) {
     graficos?.porTipo || [],
     filters.tipo,
     'is-tipo',
-    (valor) => {
-      filters.tipo = filters.tipo === valor ? '' : valor;
-      const avail = getAvailableSubtypes();
-      if (filters.subtipo && !avail.some((s) => s.valor === filters.subtipo)) {
-        filters.subtipo = '';
-      }
-      filters.pagina = 1;
-      loadPanel();
-    }
+    (valor) => toggleDimension('tipo', valor)
   );
 
   renderBarChart(
@@ -955,11 +958,7 @@ function renderCharts(graficos) {
     graficos?.porMotivo || [],
     filters.motivo,
     'is-motivo',
-    (valor) => {
-      filters.motivo = filters.motivo === valor ? '' : valor;
-      filters.pagina = 1;
-      loadPanel();
-    }
+    (valor) => toggleDimension('motivo', valor)
   );
 
   renderBarChart(
@@ -967,11 +966,7 @@ function renderCharts(graficos) {
     graficos?.porSubtipo || [],
     filters.subtipo,
     'is-subtipo',
-    (valor) => {
-      filters.subtipo = filters.subtipo === valor ? '' : valor;
-      filters.pagina = 1;
-      loadPanel();
-    }
+    (valor) => toggleDimension('subtipo', valor)
   );
 
   renderProportionChart(graficos?.proporcao);
@@ -1125,14 +1120,16 @@ async function loadPanel() {
     renderOccurrencesTable(result);
 
     byId('top-dashboard-row').hidden = false;
+    byId('proportion-card').hidden = false;
     byId('charts-grid').hidden = false;
     byId('recent').hidden = false;
 
-    filters.pagina = Number(result.pagina || 1);
+    if (!pendingReload) filters.pagina = Number(result.pagina || 1);
     notice('panel-status', totalBase ? '' : 'Aguardando a primeira importação.');
   } catch (error) {
     notice('panel-status', '', false);
-    byId('top-dashboard-row').hidden = true;
+    byId('top-dashboard-row').hidden = error.code !== 'MIGRACAO_009';
+    byId('proportion-card').hidden = true;
     byId('charts-grid').hidden = true;
     byId('recent').hidden = true;
     byId('panel-error-text').textContent = error.message || 'Falha ao carregar os indicadores.';
@@ -1240,23 +1237,6 @@ for (const side of ['start', 'end']) {
   byId('filter-time-' + side).addEventListener('change', update);
 }
 
-byId('filter-tipo').addEventListener('change', (event) => {
-  filters.tipo = event.currentTarget.value;
-  const availableSubtypes = getAvailableSubtypes();
-  if (filters.subtipo && !availableSubtypes.some((s) => s.valor === filters.subtipo)) {
-    filters.subtipo = '';
-  }
-  populateSelect('filter-subtipo', availableSubtypes, 'Todos os subtipos', filters.subtipo);
-  filters.pagina = 1;
-  loadPanel();
-});
-
-byId('filter-subtipo').addEventListener('change', (event) => {
-  filters.subtipo = event.currentTarget.value;
-  filters.pagina = 1;
-  loadPanel();
-});
-
 function applySearchFilter(immediate = false) {
   const nextSearch = byId('filter-search').value.trim();
   if (nextSearch === filters.busca && !searchDebounceTimer) return;
@@ -1289,17 +1269,20 @@ byId('filter-search').addEventListener('change', () => {
   applySearchFilter(true);
 });
 
-byId('filter-area').addEventListener('change', (event) => {
-  filters.area = event.currentTarget.value;
-  filters.pagina = 1;
-  loadPanel();
+const dimensionMenus = [...document.querySelectorAll('.filter-choice')];
+document.addEventListener('click', (event) => {
+  for (const menu of dimensionMenus) {
+    if (!menu.contains(event.target)) menu.open = false;
+  }
 });
-
-byId('filter-motivo').addEventListener('change', (event) => {
-  filters.motivo = event.currentTarget.value;
-  filters.pagina = 1;
-  loadPanel();
-});
+for (const menu of dimensionMenus) {
+  menu.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !menu.open) return;
+    event.stopPropagation();
+    menu.open = false;
+    menu.querySelector('summary').focus();
+  });
+}
 
 byId('clear-filters').addEventListener('click', () => {
   if (!hasActiveFilters()) return;
@@ -1308,11 +1291,11 @@ byId('clear-filters').addEventListener('click', () => {
   filters.dataInicio = '';
   filters.dataFim = '';
   filters.busca = '';
-  filters.tipo = '';
-  filters.subtipo = '';
+  filters.tipo = [];
+  filters.subtipo = [];
   filters.statuses = [];
-  filters.area = '';
-  filters.motivo = '';
+  filters.area = [];
+  filters.motivo = [];
   filters.pagina = 1;
 
   byId('filter-date-start').value = '';
@@ -1320,10 +1303,8 @@ byId('clear-filters').addEventListener('click', () => {
   syncDateBoundary('start');
   syncDateBoundary('end');
   byId('filter-search').value = '';
-  byId('filter-tipo').value = '';
-  populateSelect('filter-subtipo', lastOptions.subtipos || [], 'Todos os subtipos', '');
-  byId('filter-area').value = '';
-  byId('filter-motivo').value = '';
+  renderDimensionFilters();
+  renderActiveChips();
   validateDates();
   loadPanel();
 });

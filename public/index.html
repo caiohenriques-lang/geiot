@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#26282b">
   <title>Portal GEIOT | BHTRANS</title>
-  <link rel="icon" href="/favicon.ico?v=0.3.10" sizes="16x16 32x32 48x48 64x64">
+  <link rel="icon" href="/favicon.ico?v=0.3.11" sizes="16x16 32x32 48x48 64x64">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/geiot-app-192.png">
   <link rel="stylesheet" href="/portal.css">
@@ -100,19 +100,21 @@
                 </span>
               </label>
 
-              <label class="filter-group filter-area">
-                <span>Área de atuação</span>
-                <select id="filter-area">
-                  <option value="">Todas as áreas</option>
-                </select>
-              </label>
+              <div class="filter-group filter-area">
+                <span id="filter-area-label">Área de atuação</span>
+                <details class="filter-choice" id="filter-area">
+                  <summary aria-labelledby="filter-area-label filter-area-summary"><span id="filter-area-summary">Todas as áreas</span></summary>
+                  <div class="filter-choice-options" role="group" aria-labelledby="filter-area-label"></div>
+                </details>
+              </div>
 
-              <label class="filter-group filter-motivo">
-                <span>Motivo de fechamento</span>
-                <select id="filter-motivo">
-                  <option value="">Todos os motivos</option>
-                </select>
-              </label>
+              <div class="filter-group filter-motivo">
+                <span id="filter-motivo-label">Motivo de fechamento</span>
+                <details class="filter-choice" id="filter-motivo">
+                  <summary aria-labelledby="filter-motivo-label filter-motivo-summary"><span id="filter-motivo-summary">Todos os motivos</span></summary>
+                  <div class="filter-choice-options" role="group" aria-labelledby="filter-motivo-label"></div>
+                </details>
+              </div>
 
               <div class="filter-group filter-period">
                 <div class="period-head">
@@ -145,19 +147,21 @@
                 <p id="filter-date-error" class="field-error" role="alert" hidden></p>
               </div>
 
-              <label class="filter-group filter-tipo">
-                <span>Tipo de ocorrência</span>
-                <select id="filter-tipo">
-                  <option value="">Todos os tipos</option>
-                </select>
-              </label>
+              <div class="filter-group filter-tipo">
+                <span id="filter-tipo-label">Tipo de ocorrência</span>
+                <details class="filter-choice" id="filter-tipo">
+                  <summary aria-labelledby="filter-tipo-label filter-tipo-summary"><span id="filter-tipo-summary">Todos os tipos</span></summary>
+                  <div class="filter-choice-options" role="group" aria-labelledby="filter-tipo-label"></div>
+                </details>
+              </div>
 
-              <label class="filter-group filter-subtipo">
-                <span>Subtipo de ocorrência</span>
-                <select id="filter-subtipo">
-                  <option value="">Todos os subtipos</option>
-                </select>
-              </label>
+              <div class="filter-group filter-subtipo">
+                <span id="filter-subtipo-label">Subtipo de ocorrência</span>
+                <details class="filter-choice" id="filter-subtipo">
+                  <summary aria-labelledby="filter-subtipo-label filter-subtipo-summary"><span id="filter-subtipo-summary">Todos os subtipos</span></summary>
+                  <div class="filter-choice-options" role="group" aria-labelledby="filter-subtipo-label"></div>
+                </details>
+              </div>
 
               <div class="filter-group filter-status-group" role="group" aria-labelledby="filter-status-label">
                 <span id="filter-status-label" class="filter-group-label">Status <span class="status-hint">(sem seleção: todos)</span></span>
@@ -362,7 +366,7 @@
               <circle cx="6" cy="18" r="3"></circle>
               <path d="M18 9a9 9 0 0 1-9 9"></path>
             </svg>
-            <span id="app-version" class="mono-bold">v0.3.10</span>
+            <span id="app-version" class="mono-bold">v0.3.11</span>
             <span class="status-dot" title="Versão mais recente instalada"></span>
           </button>
 

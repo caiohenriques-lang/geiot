@@ -27,6 +27,10 @@ A prévia mostra cadastros, alterações, transições de status e divergências
 
 A consulta pública retorna o total na base, o total filtrado, a data da última importação, as opções de filtro, as agregações dos quatro gráficos e a página solicitada da tabela de ocorrências. Os campos públicos desta etapa são `#`, data de criação, tipo, subtipo, status, área de atuação, motivo de fechamento, usuário criador e usuário acionador. Descrições, históricos e demais campos permanecem na base restrita.
 
+## Filtros com seleção múltipla
+
+Execute `supabase/009_filtros_multiplos.sql` no SQL Editor do Supabase após a migração 008. Você pode marcar vários tipos, subtipos, áreas e motivos. O painel aceita qualquer opção marcada dentro de cada campo e combina os campos entre si. As opções de subtipo reúnem os subtipos dos tipos selecionados.
+
 ## Versão 0.2.0
 
 Navegação e rodapé no padrão visual GEAPI FE com modal de controle de versões, botão Atualizar, filtros automáticos (período em Belo Horizonte, tipo, subtipo dependente do tipo, status em múltipla seleção, área de atuação e motivo de fechamento), quatro gráficos interativos acionáveis por clique e teclado, tabela paginada com as 9 colunas públicas e filtragem/agregação integral via `supabase/002_indicadores.sql`.

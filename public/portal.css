@@ -2210,3 +2210,58 @@ button.small-btn {
   #print-report .report-swatch { width: 2.5mm; height: 2.5mm; border-radius: 50%; }
   #print-report .report-chart-note { color: #52627a; margin: 0 2mm; }
 }
+
+.filter-choice {
+  position: relative;
+  min-width: 0;
+}
+
+.filter-choice summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .4rem;
+  height: 32px;
+  padding: 0 .5rem;
+  border: 1px solid #d5dfe9;
+  border-radius: 6px;
+  background: #f7f9fc;
+  color: #172b46;
+  font-size: .7rem;
+  font-weight: 400;
+  cursor: pointer;
+  list-style: none;
+}
+
+.filter-choice summary::-webkit-details-marker { display: none; }
+
+.filter-choice summary::after {
+  content: '';
+  width: .35rem;
+  height: .35rem;
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  transform: rotate(45deg);
+  flex: none;
+}
+
+.filter-choice-options {
+  position: absolute;
+  inset: calc(100% + 4px) 0 auto;
+  z-index: 5;
+  max-height: 13rem;
+  overflow: auto;
+  padding: .3rem;
+  border: 1px solid #d5dfe9;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 4px 12px #1e293b1a;
+}
+
+.filter-choice-options .checkbox-item {
+  width: 100%;
+  padding: .3rem;
+  overflow-wrap: anywhere;
+}
+
+.filter-choice-options input { flex: none; }
