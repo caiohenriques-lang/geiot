@@ -29,9 +29,15 @@ const formatYmd = (ymd) => (ymd ? dayFormat.format(new Date(ymd + 'T00:00:00Z'))
 
 const VERSIONS = [
   {
-    version: 'v0.3.9',
+    version: 'v0.3.10',
     date: '09/12/2026',
     isLatest: true,
+    tag: 'Atalho APP DRO',
+    changes: ['APP DRO disponível na navegação, ao lado de Radares GEAPI.']
+  },
+  {
+    version: 'v0.3.9',
+    date: '09/12/2026',
     tag: 'Atalho de envio no rodapé',
     changes: ['Envio de XLS disponível no rodapé, ao lado do controle de versões.']
   },

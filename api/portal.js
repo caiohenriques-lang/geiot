@@ -3,9 +3,9 @@ import { readFileSync } from 'node:fs';
 
 const packageVersion = (() => {
   try {
-    return JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version || '0.3.9';
+    return JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version || '0.3.10';
   } catch {
-    return '0.3.9';
+    return '0.3.10';
   }
 })();
 
