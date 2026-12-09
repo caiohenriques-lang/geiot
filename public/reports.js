@@ -262,7 +262,19 @@ function bulletinBreakdown(rows) {
   return sections;
 }
 
-export async function printBulletin(rows, filters, notes) {
+function bulletinFilename(query) {
+  const params = new URLSearchParams(query);
+  const start = params.get('dataInicio');
+  const end = params.get('dataFim');
+  if (!start && !end) return 'Boletim_GEIOT_Sem_periodo';
+
+  const format = (date, time) => date.split('-').reverse().join('-') + '_' + time.replace(':', 'h');
+  return 'Boletim_GEIOT_' +
+    format(start || end, params.get('horaInicio') || '00:00') + '-' +
+    format(end || start, params.get('horaFim') || '23:59');
+}
+
+export async function printBulletin(rows, filters, notes, query) {
   if (document.body.classList.contains('printing-report')) return;
   const report = document.querySelector('#print-report');
   const previousTitle = document.title;
@@ -324,7 +336,7 @@ export async function printBulletin(rows, filters, notes) {
     }
     content.style.zoom = String(scale);
     report.classList.remove('measure-bulletin');
-    document.title = 'Boletim GEIOT';
+    document.title = bulletinFilename(query);
     window.addEventListener('afterprint', cleanup, { once: true });
     window.print();
   } catch (error) {

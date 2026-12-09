@@ -514,7 +514,7 @@ bulletinForm.addEventListener('submit', async (event) => {
       notice('export-occurrences-status', 'Não há ocorrências para o boletim.');
       return;
     }
-    await printBulletin(rows, describeReportFilters(query), notes);
+    await printBulletin(rows, describeReportFilters(query), notes, query);
     notice('export-occurrences-status');
   } catch (error) {
     notice('export-occurrences-status', error.message || 'Não foi possível gerar o boletim.', true);
