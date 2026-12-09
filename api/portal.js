@@ -3,9 +3,9 @@ import { readFileSync } from 'node:fs';
 
 const packageVersion = (() => {
   try {
-    return JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version || '0.3.5';
+    return JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version || '0.3.6';
   } catch {
-    return '0.3.5';
+    return '0.3.6';
   }
 })();
 
@@ -78,8 +78,15 @@ function parsePainelParams(query = {}) {
   if (dataFim && !isValidYmd(dataFim)) {
     throw Object.assign(new Error('Data final inválida.'), { status: 400 });
   }
-  if (dataInicio && dataFim && dataInicio > dataFim) {
-    throw Object.assign(new Error('A data inicial não pode ser posterior à data final.'), { status: 400 });
+  const horaInicio = query.horaInicio || null;
+  const horaFim = query.horaFim || null;
+  const validTime = (time, date) => time === null ||
+    (date && typeof time === 'string' && /^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(time));
+  if (!validTime(horaInicio, dataInicio) || !validTime(horaFim, dataFim)) {
+    throw Object.assign(new Error('Informe um horário válido junto da respectiva data.'), { status: 400 });
+  }
+  if (dataInicio && dataFim && dataInicio + (horaInicio || '00:00') > dataFim + (horaFim || '23:59')) {
+    throw Object.assign(new Error('O início do período não pode ser posterior ao fim.'), { status: 400 });
   }
 
   const rawStatuses = Array.isArray(query.status)
@@ -109,6 +116,8 @@ function parsePainelParams(query = {}) {
   return {
     dataInicio: dataInicio || null,
     dataFim: dataFim || null,
+    horaInicio,
+    horaFim,
     oid: cleanText(query.oid),
     busca: cleanText(query.busca),
     tipo: cleanText(query.tipo),
@@ -426,18 +435,12 @@ function memoryDatabase(acao, entrada = {}) {
 
     const dIni = entrada.dataInicio || null;
     const dFim = entrada.dataFim || null;
-    let tsIni = null;
-    let tsFimExcl = null;
-    if (dIni && dFim) {
-      tsIni = Date.parse(dIni + 'T00:00:00-03:00');
-      tsFimExcl = Date.parse(addDaysYmd(dFim, 1) + 'T00:00:00-03:00');
-    } else if (dIni) {
-      tsIni = Date.parse(dIni + 'T00:00:00-03:00');
-      tsFimExcl = Date.parse(addDaysYmd(dIni, 1) + 'T00:00:00-03:00');
-    } else if (dFim) {
-      tsIni = Date.parse(dFim + 'T00:00:00-03:00');
-      tsFimExcl = Date.parse(addDaysYmd(dFim, 1) + 'T00:00:00-03:00');
-    }
+    const tsIni = dIni || dFim
+      ? Date.parse((dIni || dFim) + 'T' + (entrada.horaInicio || '00:00') + ':00-03:00')
+      : null;
+    const tsFimExcl = entrada.horaFim
+      ? Date.parse(dFim + 'T' + entrada.horaFim + ':00-03:00') + 60000
+      : dFim || dIni ? Date.parse(addDaysYmd(dFim || dIni, 1) + 'T00:00:00-03:00') : null;
 
     const statusSet = Array.isArray(entrada.statuses) && entrada.statuses.length > 0
       ? new Set(entrada.statuses)
@@ -858,6 +861,12 @@ export default async function handler(req, res) {
         throw Object.assign(
           new Error('A migração supabase/007_data_encerramento.sql está pendente no Supabase conectado.'),
           { status: 502, code: 'MIGRACAO_007' }
+        );
+      }
+      if (hasSupabaseConfig() && data.suportaHorario !== true) {
+        throw Object.assign(
+          new Error('A migração supabase/008_horario_filtro.sql está pendente no Supabase conectado.'),
+          { status: 502, code: 'MIGRACAO_008' }
         );
       }
       return res.json({ ...data, versao: packageVersion });

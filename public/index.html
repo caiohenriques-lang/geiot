@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#26282b">
   <title>Portal GEIOT | BHTRANS</title>
-  <link rel="icon" href="/favicon.ico?v=0.3.5" sizes="16x16 32x32 48x48 64x64">
+  <link rel="icon" href="/favicon.ico?v=0.3.6" sizes="16x16 32x32 48x48 64x64">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/geiot-app-192.png">
   <link rel="stylesheet" href="/portal.css">
@@ -130,7 +130,7 @@
                       </svg>
                     </button>
                     <div id="period-info-popover" class="info-popover" role="tooltip" hidden>
-                      Filtra pela data em que a ocorrência foi criada no SGO. Com duas datas: intervalo inclusivo. Com uma data: consulta o dia inteiro. Com ambas vazias: todo o período.
+                      Filtra pela data em que a ocorrência foi criada no SGO. Horários de Belo Horizonte. Sem hora inicial, começa às 00:00. Sem hora final, inclui até 23:59. Com uma data, o recorte fica nesse dia.
                     </div>
                   </div>
                 </div>
@@ -143,6 +143,8 @@
                     <span>Data final</span>
                     <input id="filter-date-end" type="date" min="2026-01-01">
                   </label>
+                  <label><span>Hora inicial</span><input id="filter-time-start" type="time" step="60" disabled></label>
+                  <label><span>Hora final</span><input id="filter-time-end" type="time" step="60" disabled></label>
                 </div>
                 <p id="filter-date-error" class="field-error" role="alert" hidden></p>
               </div>
@@ -351,7 +353,7 @@
               <circle cx="6" cy="18" r="3"></circle>
               <path d="M18 9a9 9 0 0 1-9 9"></path>
             </svg>
-            <span id="app-version" class="mono-bold">v0.3.5</span>
+            <span id="app-version" class="mono-bold">v0.3.6</span>
             <span class="status-dot" title="Versão mais recente instalada"></span>
           </button>
 

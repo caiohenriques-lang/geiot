@@ -29,9 +29,15 @@ const formatYmd = (ymd) => (ymd ? dayFormat.format(new Date(ymd + 'T00:00:00Z'))
 
 const VERSIONS = [
   {
+    version: 'v0.3.6',
+    date: '09/12/2026',
+    isLatest: true,
+    tag: 'Horários no filtro de data de criação',
+    changes: ['Limites opcionais de horário no início e no fim do período, com aplicação nos resultados e no PDF.']
+  },
+  {
     version: 'v0.3.5',
     date: '04/12/2026',
-    isLatest: true,
     tag: 'Indicador de carregamento do painel',
     changes: ['Aviso central com animação discreta ao consultar os dados do painel.']
   },
@@ -195,6 +201,8 @@ let lastOptions = {
 const filters = {
   dataInicio: '',
   dataFim: '',
+  horaInicio: '',
+  horaFim: '',
   busca: '',
   tipo: '',
   subtipo: '',
@@ -397,7 +405,7 @@ byId('export-occurrences').addEventListener('click', async (event) => {
       const values = params.getAll(key);
       if (!values.length) return [];
       const labels = values.map((value) => key === 'dataInicio' || key === 'dataFim'
-        ? formatYmd(value) : value === SEM_INFORMACAO ? 'Sem informação' : value);
+        ? [formatYmd(value), params.get(key === 'dataInicio' ? 'horaInicio' : 'horaFim')].filter(Boolean).join(' ') : value === SEM_INFORMACAO ? 'Sem informação' : value);
       return [label + ': ' + labels.join(', ')];
     });
     await printReport('Relatório de ocorrências', 'Total de registros: ' + numberFormat.format(rows.length),
@@ -441,6 +449,8 @@ function buildPanelQuery() {
   const params = new URLSearchParams();
   if (filters.dataInicio) params.set('dataInicio', filters.dataInicio);
   if (filters.dataFim) params.set('dataFim', filters.dataFim);
+  if (filters.horaInicio) params.set('horaInicio', filters.horaInicio);
+  if (filters.horaFim) params.set('horaFim', filters.horaFim);
   if (filters.busca) params.set('busca', filters.busca);
   if (filters.tipo) params.set('tipo', filters.tipo);
   if (filters.subtipo) params.set('subtipo', filters.subtipo);
@@ -459,8 +469,8 @@ function buildPanelQuery() {
 
 function validateDates() {
   const errorEl = byId('filter-date-error');
-  if (filters.dataInicio && filters.dataFim && filters.dataInicio > filters.dataFim) {
-    errorEl.textContent = 'A data inicial não pode ser posterior à data final.';
+  if (filters.dataInicio && filters.dataFim && (filters.dataInicio + (filters.horaInicio || '00:00')) > (filters.dataFim + (filters.horaFim || '23:59'))) {
+    errorEl.textContent = 'O início do período não pode ser posterior ao fim.';
     errorEl.hidden = false;
     return false;
   }
@@ -570,19 +580,19 @@ function renderActiveChips() {
 
   if (filters.dataInicio) {
     chips.push({
-      label: 'Data inicial: ' + formatYmd(filters.dataInicio),
+      label: 'Data inicial: ' + formatYmd(filters.dataInicio) + (filters.horaInicio ? ' às ' + filters.horaInicio : ''),
       remove: () => {
-        filters.dataInicio = '';
         byId('filter-date-start').value = '';
+        syncDateBoundary('start');
       }
     });
   }
   if (filters.dataFim) {
     chips.push({
-      label: 'Data final: ' + formatYmd(filters.dataFim),
+      label: 'Data final: ' + formatYmd(filters.dataFim) + (filters.horaFim ? ' às ' + filters.horaFim : ''),
       remove: () => {
-        filters.dataFim = '';
         byId('filter-date-end').value = '';
+        syncDateBoundary('end');
       }
     });
   }
@@ -1185,19 +1195,26 @@ async function run(operation) {
 }
 
 // Eventos dos filtros do painel (aplicação automática sem botão Pesquisar)
-byId('filter-date-start').addEventListener('change', (event) => {
-  filters.dataInicio = event.currentTarget.value;
-  filters.pagina = 1;
-  renderActiveChips();
-  loadPanel();
-});
+function syncDateBoundary(side) {
+  const dateKey = side === 'start' ? 'dataInicio' : 'dataFim';
+  const timeKey = side === 'start' ? 'horaInicio' : 'horaFim';
+  const timeInput = byId('filter-time-' + side);
+  filters[dateKey] = byId('filter-date-' + side).value;
+  timeInput.disabled = !filters[dateKey];
+  if (timeInput.disabled) timeInput.value = '';
+  filters[timeKey] = timeInput.value;
+}
 
-byId('filter-date-end').addEventListener('change', (event) => {
-  filters.dataFim = event.currentTarget.value;
-  filters.pagina = 1;
-  renderActiveChips();
-  loadPanel();
-});
+for (const side of ['start', 'end']) {
+  const update = () => {
+    syncDateBoundary(side);
+    filters.pagina = 1;
+    renderActiveChips();
+    loadPanel();
+  };
+  byId('filter-date-' + side).addEventListener('change', update);
+  byId('filter-time-' + side).addEventListener('change', update);
+}
 
 byId('filter-tipo').addEventListener('change', (event) => {
   filters.tipo = event.currentTarget.value;
@@ -1276,6 +1293,8 @@ byId('clear-filters').addEventListener('click', () => {
 
   byId('filter-date-start').value = '';
   byId('filter-date-end').value = '';
+  syncDateBoundary('start');
+  syncDateBoundary('end');
   byId('filter-search').value = '';
   byId('filter-tipo').value = '';
   populateSelect('filter-subtipo', lastOptions.subtipos || [], 'Todos os subtipos', '');
