@@ -289,7 +289,7 @@ export async function printBulletin(rows, filters, notes) {
     const heading = element('header', 'bulletin-heading');
     const identification = element('div');
     const title = element('div', 'bulletin-title');
-    title.append(element('h1', null, 'Boletim GEIOT'), logo);
+    title.append(logo, element('h1', null, 'Boletim GEIOT'));
     identification.append(
       title,
       element('p', null, 'Gerência de Integração da Operação de Tráfego'),
@@ -303,11 +303,21 @@ export async function printBulletin(rows, filters, notes) {
       relevant.append(element('h2', null, 'Ocorrências relevantes'), element('p', null, notes));
       content.append(relevant);
     }
-    content.append(element('footer', 'bulletin-footer', 'GEIOT · Emitido em ' + reportTime.format(new Date())));
-    report.replaceChildren(content);
+    const footer = element('footer', 'bulletin-footer');
+    const credit = element('div');
+    credit.append(
+      element('div', null, 'GEIOT — Gerência de Integração da Operação de Tráfego | Prefeitura de Belo Horizonte'),
+      element('div', null, 'Desenvolvido por Caio Henriques de O. L. Cordeiro'),
+      element('div', null, 'https://geiot-sistemas.vercel.app/')
+    );
+    footer.append(credit, element('span', 'bulletin-page-number', 'Página 1'));
+
+    const page = element('div', 'bulletin-page');
+    page.append(content, footer);
+    report.replaceChildren(page);
     report.classList.add('measure-bulletin');
-    // Keep a small tolerance inside the A4 content box for pixel rounding.
-    const availableHeight = 269 * 96 / 25.4;
+    // Subtract the page padding, the gap and a small print-rounding tolerance.
+    const availableHeight = 267 * 96 / 25.4 - footer.getBoundingClientRect().height;
     const scale = Math.min(1, availableHeight / content.getBoundingClientRect().height);
     if (scale < .78) {
       throw new Error('O boletim excede uma página. Reduza o texto ou refine o recorte e tente novamente.');

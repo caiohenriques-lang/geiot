@@ -2302,7 +2302,8 @@ button.small-btn {
 
 @page geiot-bulletin {
   size: A4 portrait;
-  margin: 12mm;
+  /* Zero page margins leave no space for the browser's automatic headings. */
+  margin: 0;
   @top-left { content: none; }
   @top-right { content: none; }
   @bottom-left { content: none; }
@@ -2313,7 +2314,16 @@ button.small-btn {
   display: block;
   position: absolute;
   visibility: hidden;
-  width: 186mm;
+}
+
+.bulletin-page {
+  display: flex;
+  flex-direction: column;
+  gap: 3mm;
+  width: 210mm;
+  min-height: 295mm;
+  padding: 12mm;
+  background: #fff;
 }
 
 .bulletin-sheet {
@@ -2370,7 +2380,19 @@ button.small-btn {
 .bulletin-counts tbody tr:nth-child(even) { background: #f1f5fa; }
 .bulletin-relevant h2 { margin: 0; padding: 1mm 2mm; font-size: 9pt; }
 .bulletin-relevant p { margin: 1.5mm 2mm; white-space: pre-wrap; overflow-wrap: anywhere; }
-.bulletin-footer { border-top: 1.5pt solid #1556ad; padding-top: 1.5mm; color: #475569; font-size: 8pt; }
+.bulletin-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3mm;
+  margin-top: auto;
+  padding: 1.5mm 2mm;
+  color: #52627a;
+  background: #f6f8fa;
+  font: 6.5pt/1.45 Arial, sans-serif;
+}
+
+.bulletin-page-number { white-space: nowrap; }
 
 @media print {
   body.printing-report > #print-report.print-bulletin { page: geiot-bulletin; }
