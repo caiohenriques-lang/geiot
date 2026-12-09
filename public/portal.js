@@ -29,9 +29,15 @@ const formatYmd = (ymd) => (ymd ? dayFormat.format(new Date(ymd + 'T00:00:00Z'))
 
 const VERSIONS = [
   {
-    version: 'v0.3.7',
+    version: 'v0.3.8',
     date: '09/12/2026',
     isLatest: true,
+    tag: 'Atalho Radares GEAPI em verde-claro',
+    changes: ['Destaque visual do botão Radares GEAPI na navegação.']
+  },
+  {
+    version: 'v0.3.7',
+    date: '09/12/2026',
     tag: 'Atalho Radares GEAPI',
     changes: ['Acesso ao portal de fiscalização eletrônica pela navegação do GEIOT.']
   },

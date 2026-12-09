@@ -170,6 +170,22 @@ h3 {
   color: #1d4ed8;
 }
 
+.nav-tab.nav-tab-radares {
+  background: #e6f7eb;
+  border-color: #c2e6cc;
+  color: #14532d;
+}
+
+.nav-tab.nav-tab-radares:hover {
+  background: #d8f3df;
+  border-color: #98d5aa;
+  color: #14532d;
+}
+
+.nav-tab.nav-tab-radares .nav-icon {
+  color: #166534;
+}
+
 .nav-tab[aria-current="page"] {
   background: #2563eb;
   border-color: #2563eb;
