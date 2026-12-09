@@ -147,8 +147,8 @@ export function reportCharts(charts) {
   const grid = element('div', 'report-charts-grid');
   grid.append(
     barChart('Ocorrências por tipo', charts.porTipo || [], '#93b4dc'),
-    barChart('Ocorrências por motivo de fechamento', charts.porMotivo || [], '#8fc6bd'),
     barChart('Ocorrências por subtipo', charts.porSubtipo || [], '#b7ade1'),
+    barChart('Ocorrências por motivo de fechamento', charts.porMotivo || [], '#8fc6bd'),
     proportionChart(charts.proporcao || {})
   );
   summary.append(element('h2', null, 'Indicadores das ocorrências'), grid);
