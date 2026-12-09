@@ -2324,15 +2324,24 @@ button.small-btn {
 
 .bulletin-heading {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
+  gap: 4mm;
   padding-bottom: 2.5mm;
   border-bottom: 1.5pt solid #1556ad;
 }
 
-.bulletin-heading h1 { margin: 0 0 1mm; font-size: 19pt; }
+.bulletin-title {
+  display: flex;
+  align-items: center;
+  gap: 2.5mm;
+  margin-bottom: 1mm;
+}
+
+.bulletin-title h1 { margin: 0; font-size: 19pt; }
 .bulletin-heading p { margin: 0; }
-.bulletin-heading img { width: 16mm; height: 16mm; object-fit: contain; }
+.bulletin-title img { width: 11mm; height: 11mm; object-fit: contain; }
+.bulletin-heading > img { width: 48mm; max-height: 13mm; object-fit: contain; object-position: right top; }
 .bulletin-filters { margin: 2.5mm 0; overflow-wrap: anywhere; }
 
 #print-report .bulletin-counts {

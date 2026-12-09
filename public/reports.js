@@ -279,18 +279,23 @@ export async function printBulletin(rows, filters, notes) {
   try {
     const logo = new Image();
     logo.src = '/logo-geiot.webp';
-    logo.alt = 'GEIOT';
-    await logo.decode();
+    logo.alt = '';
+    const institutionalLogo = new Image();
+    institutionalLogo.src = '/logo_pbh_bhtrans.png';
+    institutionalLogo.alt = 'BHTRANS e Prefeitura de Belo Horizonte';
+    await Promise.all([logo.decode(), institutionalLogo.decode()]);
 
     const content = element('article', 'bulletin-sheet');
     const heading = element('header', 'bulletin-heading');
     const identification = element('div');
+    const title = element('div', 'bulletin-title');
+    title.append(element('h1', null, 'Boletim GEIOT'), logo);
     identification.append(
-      element('h1', null, 'Boletim GEIOT'),
+      title,
       element('p', null, 'Gerência de Integração da Operação de Tráfego'),
       element('p', null, 'Dados do SGO · ' + reportNumber.format(rows.length) + ' ocorrência(s)')
     );
-    heading.append(identification, logo);
+    heading.append(identification, institutionalLogo);
     content.append(heading, element('p', 'bulletin-filters', 'Recorte da consulta: ' + filters),
       ...bulletinBreakdown(rows));
     if (notes) {
