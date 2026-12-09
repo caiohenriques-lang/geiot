@@ -2265,3 +2265,104 @@ button.small-btn {
 }
 
 .filter-choice-options input { flex: none; }
+
+.occurrence-report-actions,
+.bulletin-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .5rem;
+}
+
+.bulletin-dialog {
+  width: min(30rem, calc(100% - 2rem));
+  padding: 1.25rem;
+  border: 1px solid #d5dfe9;
+  border-radius: .85rem;
+  background: white;
+  color: #172b46;
+}
+
+.bulletin-dialog::backdrop { background: #0f172a80; }
+.bulletin-dialog h2 { margin: 0 0 1rem; }
+.bulletin-dialog fieldset { border: 0; padding: 0; margin: 0 0 1rem; }
+.bulletin-dialog legend { margin-bottom: .4rem; font-weight: 600; }
+.bulletin-dialog fieldset label { display: inline-flex; align-items: center; gap: .25rem; margin-right: .75rem; }
+.bulletin-dialog textarea {
+  display: block;
+  width: 100%;
+  padding: .5rem;
+  margin: .4rem 0 1rem;
+  border: 1px solid #d5dfe9;
+  border-radius: .4rem;
+  font: inherit;
+  resize: vertical;
+}
+
+@page geiot-bulletin {
+  size: A4 portrait;
+  margin: 12mm;
+  @top-left { content: none; }
+  @top-right { content: none; }
+  @bottom-left { content: none; }
+  @bottom-right { content: none; }
+}
+
+#print-report.measure-bulletin {
+  display: block;
+  position: absolute;
+  visibility: hidden;
+  width: 186mm;
+}
+
+.bulletin-sheet {
+  display: flow-root;
+  font: 9pt/1.25 Arial, sans-serif;
+  color: #162237;
+}
+
+.bulletin-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 2.5mm;
+  border-bottom: 1.5pt solid #1556ad;
+}
+
+.bulletin-heading h1 { margin: 0 0 1mm; font-size: 19pt; }
+.bulletin-heading p { margin: 0; }
+.bulletin-heading img { width: 16mm; height: 16mm; object-fit: contain; }
+.bulletin-filters { margin: 2.5mm 0; overflow-wrap: anywhere; }
+
+#print-report .bulletin-counts {
+  border-collapse: collapse;
+  table-layout: fixed;
+  width: 100%;
+  margin: 0 0 1.5mm;
+}
+
+#print-report .bulletin-counts th,
+#print-report .bulletin-counts td {
+  padding: .65mm 2mm;
+  text-align: left;
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+
+#print-report .bulletin-counts th,
+.bulletin-relevant h2 {
+  background: #1556ad;
+  color: #fff;
+  font-weight: 700;
+}
+
+#print-report .bulletin-counts :is(th, td):last-child { width: 20mm; text-align: right; }
+.bulletin-counts tbody tr:nth-child(even) { background: #f1f5fa; }
+.bulletin-relevant h2 { margin: 0; padding: 1mm 2mm; font-size: 9pt; }
+.bulletin-relevant p { margin: 1.5mm 2mm; white-space: pre-wrap; overflow-wrap: anywhere; }
+.bulletin-footer { border-top: 1.5pt solid #1556ad; padding-top: 1.5mm; color: #475569; font-size: 8pt; }
+
+@media print {
+  body.printing-report > #print-report.print-bulletin { page: geiot-bulletin; }
+}

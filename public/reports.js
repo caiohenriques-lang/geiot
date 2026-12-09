@@ -212,3 +212,109 @@ export async function printReport(title, subtitle, content, landscape = false, m
     throw error;
   }
 }
+
+function bulletinTable(title, entries, total) {
+  const table = element('table', 'bulletin-counts');
+  const header = table.createTHead().insertRow();
+  const name = element('th', null, title);
+  const count = element('th', null, reportNumber.format(total));
+  name.scope = count.scope = 'col';
+  count.setAttribute('aria-label', 'Total: ' + reportNumber.format(total));
+  header.append(name, count);
+  const body = table.createTBody();
+  for (const [label, quantity] of entries) {
+    const row = body.insertRow();
+    row.insertCell().textContent = label;
+    row.insertCell().textContent = reportNumber.format(quantity);
+  }
+  return table;
+}
+
+function bulletinBreakdown(rows) {
+  const groups = new Map();
+  for (const row of rows) {
+    const type = row.tipo?.trim() || 'Tipo sem informação';
+    const subtype = row.subtipo?.trim() || 'Subtipo sem informação';
+    if (!groups.has(type)) groups.set(type, { type, total: 0, subtypes: new Map() });
+    const group = groups.get(type);
+    group.total++;
+    group.subtypes.set(subtype, (group.subtypes.get(subtype) || 0) + 1);
+  }
+
+  const sorted = [...groups.values()].sort((a, b) =>
+    b.total - a.total || a.type.localeCompare(b.type, 'pt-BR'));
+  const shown = sorted.slice(0, 7);
+  const limit = Math.floor(28 / shown.length);
+  const sections = shown.map(({ type, total, subtypes }) => {
+    const entries = [...subtypes].sort(([a, x], [b, y]) => y - x || a.localeCompare(b, 'pt-BR'));
+    if (entries.length > limit) {
+      const remainder = entries.splice(limit - 1);
+      entries.push(['Demais subtipos (' + remainder.length + ')',
+        remainder.reduce((sum, [, quantity]) => sum + quantity, 0)]);
+    }
+    return bulletinTable(type, entries, total);
+  });
+  if (sorted.length > shown.length) {
+    const remaining = sorted.slice(shown.length);
+    sections.push(bulletinTable('Demais tipos (' + remaining.length + ')', [],
+      remaining.reduce((sum, group) => sum + group.total, 0)));
+  }
+  return sections;
+}
+
+export async function printBulletin(rows, filters, notes) {
+  if (document.body.classList.contains('printing-report')) return;
+  const report = document.querySelector('#print-report');
+  const previousTitle = document.title;
+  document.body.classList.add('printing-report');
+  report.classList.add('print-bulletin');
+
+  const cleanup = () => {
+    report.replaceChildren();
+    report.classList.remove('print-bulletin', 'measure-bulletin');
+    document.body.classList.remove('printing-report');
+    document.title = previousTitle;
+  };
+
+  try {
+    const logo = new Image();
+    logo.src = '/logo-geiot.webp';
+    logo.alt = 'GEIOT';
+    await logo.decode();
+
+    const content = element('article', 'bulletin-sheet');
+    const heading = element('header', 'bulletin-heading');
+    const identification = element('div');
+    identification.append(
+      element('h1', null, 'Boletim GEIOT'),
+      element('p', null, 'Gerência de Integração da Operação de Tráfego'),
+      element('p', null, 'Dados do SGO · ' + reportNumber.format(rows.length) + ' ocorrência(s)')
+    );
+    heading.append(identification, logo);
+    content.append(heading, element('p', 'bulletin-filters', 'Recorte da consulta: ' + filters),
+      ...bulletinBreakdown(rows));
+    if (notes) {
+      const relevant = element('section', 'bulletin-relevant');
+      relevant.append(element('h2', null, 'Ocorrências relevantes'), element('p', null, notes));
+      content.append(relevant);
+    }
+    content.append(element('footer', 'bulletin-footer', 'GEIOT · Emitido em ' + reportTime.format(new Date())));
+    report.replaceChildren(content);
+    report.classList.add('measure-bulletin');
+    // Keep a small tolerance inside the A4 content box for pixel rounding.
+    const availableHeight = 269 * 96 / 25.4;
+    const scale = Math.min(1, availableHeight / content.getBoundingClientRect().height);
+    if (scale < .78) {
+      throw new Error('O boletim excede uma página. Reduza o texto ou refine o recorte e tente novamente.');
+    }
+    content.style.zoom = String(scale);
+    report.classList.remove('measure-bulletin');
+    document.title = 'Boletim GEIOT';
+    window.addEventListener('afterprint', cleanup, { once: true });
+    window.print();
+  } catch (error) {
+    window.removeEventListener('afterprint', cleanup);
+    cleanup();
+    throw error;
+  }
+}

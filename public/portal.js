@@ -1,5 +1,5 @@
 import { columns, parseReport } from './xls.js';
-import { collectReportRows, printReport, reportCharts, reportTable } from './reports.js';
+import { collectReportRows, printBulletin, printReport, reportCharts, reportTable } from './reports.js';
 
 const byId = (id) => document.getElementById(id);
 const SEM_INFORMACAO = '__SEM_INFORMACAO__';
@@ -29,9 +29,15 @@ const formatYmd = (ymd) => (ymd ? dayFormat.format(new Date(ymd + 'T00:00:00Z'))
 
 const VERSIONS = [
   {
-    version: 'v0.3.11',
+    version: 'v0.3.12',
     date: '09/12/2026',
     isLatest: true,
+    tag: 'Boletim GEIOT',
+    changes: ['PDF de uma página com contagens por tipo e subtipo, recorte da consulta e ocorrências relevantes opcionais.']
+  },
+  {
+    version: 'v0.3.11',
+    date: '09/12/2026',
     tag: 'Filtros com seleção múltipla',
     changes: ['Tipo, subtipo, área de atuação e motivo de fechamento aceitam múltiplas opções.']
   },
@@ -416,12 +422,29 @@ byId('export-occurrence').addEventListener('click', async () => {
   }
 });
 
+function describeReportFilters(query) {
+  const params = new URLSearchParams(query);
+  const filterLabels = {
+    busca: 'Busca', dataInicio: 'Data inicial', dataFim: 'Data final', tipo: 'Tipo', subtipo: 'Subtipo',
+    status: 'Status', area: 'Área de atuação', motivo: 'Motivo de fechamento', oid: 'OID'
+  };
+  const active = Object.entries(filterLabels).flatMap(([key, label]) => {
+    const values = params.getAll(key);
+    if (!values.length) return [];
+    const labels = values.map((value) => key === 'dataInicio' || key === 'dataFim'
+      ? [formatYmd(value), params.get(key === 'dataInicio' ? 'horaInicio' : 'horaFim')].filter(Boolean).join(' ') : value === SEM_INFORMACAO ? 'Sem informação' : value);
+    return [label + ': ' + labels.join(', ')];
+  });
+  return active.join(' · ') || 'Sem filtros';
+}
+
 byId('export-occurrences').addEventListener('click', async (event) => {
   if (activeExport || displayedPanelQuery === null) return;
   const button = event.currentTarget;
   const query = displayedPanelQuery;
   activeExport = true;
   button.disabled = true;
+  byId('export-bulletin').disabled = true;
   notice('export-occurrences-status', 'Preparando PDF…');
   try {
     const { rows, charts } = await collectReportRows((params) => request(null, {}, params), query);
@@ -433,29 +456,75 @@ byId('export-occurrences').addEventListener('click', async (event) => {
     content.append(reportCharts(charts || {}),
       reportTable(occurrenceColumns.map(([, label]) => label),
         rows.map((record) => occurrenceColumns.map(([key]) => occurrenceValue(key, record[key])))));
-    const params = new URLSearchParams(query);
-    const filterLabels = {
-      busca: 'Busca', dataInicio: 'Data inicial', dataFim: 'Data final', tipo: 'Tipo', subtipo: 'Subtipo',
-      status: 'Status', area: 'Área de atuação', motivo: 'Motivo de fechamento', oid: 'OID'
-    };
-    const active = Object.entries(filterLabels).flatMap(([key, label]) => {
-      const values = params.getAll(key);
-      if (!values.length) return [];
-      const labels = values.map((value) => key === 'dataInicio' || key === 'dataFim'
-        ? [formatYmd(value), params.get(key === 'dataInicio' ? 'horaInicio' : 'horaFim')].filter(Boolean).join(' ') : value === SEM_INFORMACAO ? 'Sem informação' : value);
-      return [label + ': ' + labels.join(', ')];
-    });
     await printReport('Relatório de ocorrências', 'Total de registros: ' + numberFormat.format(rows.length),
-      content, true, 'Filtros: ' + (active.join(' · ') || 'Sem filtros'));
+      content, true, 'Filtros: ' + describeReportFilters(query));
     notice('export-occurrences-status');
   } catch (error) {
     notice('export-occurrences-status', error.message || 'Não foi possível exportar o PDF.', true);
   } finally {
     activeExport = false;
     button.disabled = displayedPanelQuery === null || byId('table-scroll').hidden;
+    byId('export-bulletin').disabled = button.disabled;
   }
 });
 
+
+const bulletinDialog = byId('bulletin-dialog');
+const bulletinForm = byId('bulletin-form');
+const bulletinNotes = byId('bulletin-notes');
+let bulletinQuery;
+
+function syncBulletinNotes() {
+  const include = bulletinForm.elements['include-relevant'].value === 'yes';
+  byId('bulletin-notes-wrap').hidden = !include;
+  bulletinNotes.disabled = !include;
+  bulletinNotes.required = include;
+  if (include) bulletinNotes.focus();
+}
+
+byId('export-bulletin').addEventListener('click', () => {
+  if (activeExport || displayedPanelQuery === null) return;
+  bulletinQuery = displayedPanelQuery;
+  bulletinForm.reset();
+  syncBulletinNotes();
+  bulletinDialog.showModal();
+});
+bulletinForm.addEventListener('change', (event) => {
+  if (event.target.name === 'include-relevant') syncBulletinNotes();
+});
+byId('bulletin-cancel').addEventListener('click', () => bulletinDialog.close());
+bulletinForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (activeExport) return;
+  const notes = bulletinNotes.disabled ? '' : bulletinNotes.value.trim();
+  if (!bulletinNotes.disabled && !notes) {
+    bulletinNotes.value = '';
+    bulletinNotes.reportValidity();
+    return;
+  }
+  const query = bulletinQuery;
+  bulletinDialog.close();
+  activeExport = true;
+  byId('export-bulletin').disabled = true;
+  byId('export-occurrences').disabled = true;
+  notice('export-occurrences-status', 'Preparando Boletim GEIOT…');
+  try {
+    const { rows } = await collectReportRows((params) => request(null, {}, params), query);
+    if (!rows.length) {
+      notice('export-occurrences-status', 'Não há ocorrências para o boletim.');
+      return;
+    }
+    await printBulletin(rows, describeReportFilters(query), notes);
+    notice('export-occurrences-status');
+  } catch (error) {
+    notice('export-occurrences-status', error.message || 'Não foi possível gerar o boletim.', true);
+  } finally {
+    activeExport = false;
+    const unavailable = displayedPanelQuery === null || byId('table-scroll').hidden;
+    byId('export-bulletin').disabled = unavailable;
+    byId('export-occurrences').disabled = unavailable;
+  }
+});
 
 function updateLockUI(authorized) {
   managementAuthorized = authorized;
@@ -1033,6 +1102,7 @@ function renderOccurrencesTable(result) {
     `${numberFormat.format(totalFiltrado)} ${totalFiltrado === 1 ? 'ocorrência encontrada' : 'ocorrências encontradas'}`;
 
   byId('export-occurrences').disabled = activeExport || !rows.length;
+  byId('export-bulletin').disabled = activeExport || !rows.length;
   const emptyEl = byId('table-empty');
   const scrollEl = byId('table-scroll');
   const paginationEl = byId('pagination');
