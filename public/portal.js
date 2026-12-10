@@ -1250,8 +1250,19 @@ function showControllers(map) {
   byId('controladores-login').hidden = Boolean(map);
 }
 
+function updateControllersLock(authorized) {
+  const lock = byId('controladores-lock');
+  lock.classList.toggle('is-unlocked', authorized);
+  byId('controladores-lock-closed').toggleAttribute('hidden', authorized);
+  byId('controladores-lock-open').toggleAttribute('hidden', !authorized);
+  const status = authorized ? 'Acesso liberado' : 'Área protegida por senha';
+  lock.title = status;
+  byId('tab-controladores').setAttribute('aria-label', 'Controladores — ' + status);
+}
+
 async function loadControllers() {
-  const { mapa } = await request(null, {}, '?mapaControladores=1');
+  const { autorizado, mapa } = await request(null, {}, '?mapaControladores=1');
+  updateControllersLock(Boolean(autorizado));
   if (location.hash === '#controladores') showControllers(mapa);
 }
 
@@ -1277,6 +1288,7 @@ byId('controladores-sair').addEventListener('click', async () => {
   showControllers();
   try {
     await request('sairControladores');
+    updateControllersLock(false);
     notice('controladores-status');
   } catch (error) {
     notice('controladores-status', error.message, true);
@@ -1310,6 +1322,7 @@ async function route() {
     return;
   }
 
+  loadControllers().catch(() => updateControllersLock(false));
   if (!admin) {
     resetPasswordVisibility();
     refreshSessionBadge();
