@@ -1268,6 +1268,7 @@ byId('controladores-login').addEventListener('submit', async (event) => {
     notice('controladores-status', error.message, true);
   } finally {
     form.reset();
+    setPasswordVisibility(false, 'controladores-toggle-password');
     button.disabled = false;
   }
 });
@@ -1295,6 +1296,10 @@ async function route() {
   }
 
   showControllers();
+  if (page !== 'controladores') {
+    byId('controladores-login').reset();
+    setPasswordVisibility(false, 'controladores-toggle-password');
+  }
   if (page === 'controladores') {
     notice('controladores-status');
     try {
@@ -1596,9 +1601,9 @@ document.addEventListener('keydown', (event) => {
 });
 
 // Envio de XLS e Autenticação
-function setPasswordVisibility(visible) {
-  const toggle = byId('toggle-password');
-  byId('login-password').type = visible ? 'text' : 'password';
+function setPasswordVisibility(visible, toggleId = 'toggle-password') {
+  const toggle = byId(toggleId);
+  byId(toggle.getAttribute('aria-controls')).type = visible ? 'text' : 'password';
   toggle.setAttribute('aria-pressed', String(visible));
   toggle.setAttribute('aria-label', visible ? 'Ocultar senha' : 'Mostrar senha');
 }
@@ -1608,9 +1613,11 @@ function resetPasswordVisibility() {
   setPasswordVisibility(false);
 }
 
-byId('toggle-password').addEventListener('click', () => {
-  setPasswordVisibility(byId('login-password').type === 'password');
-});
+for (const id of ['toggle-password', 'controladores-toggle-password']) {
+  byId(id).addEventListener('click', (event) => {
+    setPasswordVisibility(event.currentTarget.getAttribute('aria-pressed') !== 'true', id);
+  });
+}
 
 byId('login').addEventListener('submit', (event) => {
   event.preventDefault();

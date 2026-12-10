@@ -55,7 +55,7 @@ SheetJS Community Edition 0.20.3 (Apache-2.0), distribuído em `public/vendor`.
 
 ### Controladores
 
-Configure `GEIOT_CONTROLADORES_PASSWORD` e `GEIOT_CONTROLADORES_MAP_ID` nas variáveis
-do projeto Vercel, e publique novamente. Use como ID o valor de `mid` do Google My Maps.
+O acesso usa a variável de gestão existente, `GEIOT_PASSWORD`. Configure
+`GEIOT_CONTROLADORES_MAP_ID` nas variáveis do projeto Vercel e publique novamente. Use como ID o valor de `mid` do Google My Maps.
 A sessão de Controladores é separada da sessão de gestão. O mapa conserva as
 permissões de compartilhamento configuradas no Google My Maps.

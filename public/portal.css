@@ -2398,15 +2398,6 @@ button.small-btn {
   body.printing-report > #print-report.print-bulletin { page: geiot-bulletin; }
 }
 
-.controladores-login {
-  display: grid;
-  justify-items: start;
-  gap: .75rem;
-  max-width: 25rem;
-}
-
-.controladores-login input { width: 100%; }
-
 .controladores-mapa iframe {
   display: block;
   width: 100%;

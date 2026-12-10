@@ -30,6 +30,13 @@
   <div class="nav-shell">
     <div class="wrap nav-wrap">
       <nav class="nav-bar" aria-label="Módulos">
+        <a href="#controladores" id="tab-controladores" class="nav-tab">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M20 10c0 5-8 10-8 10s-8-5-8-10a8 8 0 1 1 16 0Z"></path>
+            <circle cx="12" cy="10" r="2.5"></circle>
+          </svg>
+          <span class="nav-label">Controladores</span>
+        </a>
         <a href="#indicadores" id="tab-indicadores" class="nav-tab" aria-current="page">
           <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M3 3v18h18"></path>
@@ -52,13 +59,6 @@
             <path d="M19 13v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"></path>
           </svg>
           <span class="nav-label">APP DRO</span>
-        </a>
-        <a href="#controladores" id="tab-controladores" class="nav-tab">
-          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <path d="M20 10c0 5-8 10-8 10s-8-5-8-10a8 8 0 1 1 16 0Z"></path>
-            <circle cx="12" cy="10" r="2.5"></circle>
-          </svg>
-          <span class="nav-label">Controladores</span>
         </a>
       </nav>
     </div>
@@ -291,14 +291,35 @@
     </section>
 
     <section id="controladores" hidden>
-      <div class="section-head"><h2>Controladores</h2></div>
-      <form id="controladores-login" class="card controladores-login" hidden>
-        <label for="controladores-senha">Senha de acesso</label>
-        <input id="controladores-senha" type="password" name="senha" autocomplete="current-password" required>
-        <button type="submit">Entrar</button>
+      <form id="controladores-login" class="card auth-card" aria-labelledby="controladores-title" hidden>
+        <div class="auth-card-head">
+          <span class="auth-badge" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="11" width="18" height="11" rx="2"></rect>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+            </svg>
+          </span>
+          <span class="auth-restricted">Acesso restrito</span>
+          <h2 id="controladores-title">Controladores</h2>
+        </div>
+        <label for="controladores-senha">Senha de autorização</label>
+        <div class="auth-password">
+          <svg class="auth-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a5 5 0 0 1-6.8 4.7L8 19H4v-4l6.3-6.3A5 5 0 1 1 21 8Z"></path><path d="M16 7h.01"></path></svg>
+          <input id="controladores-senha" name="senha" type="password" required autocomplete="current-password">
+          <button id="controladores-toggle-password" type="button" aria-label="Mostrar senha" aria-controls="controladores-senha" aria-pressed="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Z"></path><circle cx="12" cy="12" r="2.5"></circle></svg>
+          </button>
+        </div>
+        <button class="auth-submit" type="submit">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+          Acessar módulo
+        </button>
+        <a class="auth-back" href="#indicadores">← Voltar aos Indicadores</a>
+        <p class="auth-note">A autorização expira após 4 horas ou ao sair do módulo.</p>
       </form>
       <p id="controladores-status" class="status-msg" role="status"></p>
       <div id="controladores-mapa" class="card controladores-mapa" hidden>
+        <h2>Controladores</h2>
         <iframe id="controladores-iframe" title="Mapa dos controladores" referrerpolicy="no-referrer"></iframe>
         <button id="controladores-sair" class="secondary" type="button">Sair</button>
       </div>

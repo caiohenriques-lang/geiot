@@ -909,11 +909,10 @@ export default async function handler(req, res) {
     const data = req.body ?? {};
     if (data.acao === 'login' || data.acao === 'loginControladores') {
       const controllers = data.acao === 'loginControladores';
-      const password = controllers ? process.env.GEIOT_CONTROLADORES_PASSWORD : process.env.GEIOT_PASSWORD;
+      const password = process.env.GEIOT_PASSWORD;
       if (!password) {
         return res.status(503).json({
-          erro: controllers ? 'A senha de Controladores ainda não foi configurada.'
-            : 'A senha de gestão (GEIOT_PASSWORD) precisa ser configurada no ambiente.'
+          erro: 'A senha de gestão (GEIOT_PASSWORD) precisa ser configurada no ambiente.'
         });
       }
       const forwarded = String(req.headers['x-vercel-forwarded-for'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'local');
