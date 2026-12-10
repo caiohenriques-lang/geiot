@@ -1242,13 +1242,68 @@ async function loadHistory() {
   }
 }
 
+function showControllers(map) {
+  const frame = byId('controladores-iframe');
+  if (map) frame.src = map;
+  else frame.removeAttribute('src');
+  byId('controladores-mapa').hidden = !map;
+  byId('controladores-login').hidden = Boolean(map);
+}
+
+async function loadControllers() {
+  const { mapa } = await request(null, {}, '?mapaControladores=1');
+  if (location.hash === '#controladores') showControllers(mapa);
+}
+
+byId('controladores-login').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button');
+  button.disabled = true;
+  notice('controladores-status');
+  try {
+    await request('loginControladores', { senha: form.elements.senha.value });
+    await loadControllers();
+  } catch (error) {
+    notice('controladores-status', error.message, true);
+  } finally {
+    form.reset();
+    button.disabled = false;
+  }
+});
+
+byId('controladores-sair').addEventListener('click', async () => {
+  showControllers();
+  try {
+    await request('sairControladores');
+    notice('controladores-status');
+  } catch (error) {
+    notice('controladores-status', error.message, true);
+  }
+});
+
 async function route() {
   if (byId('occurrence-details').open) byId('occurrence-details').close();
-  const admin = location.hash === '#envio';
-  byId('indicadores').hidden = admin;
-  byId('envio').hidden = !admin;
-  for (const name of ['indicadores', 'envio']) byId('tab-' + name).removeAttribute('aria-current');
-  byId('tab-' + (admin ? 'envio' : 'indicadores')).setAttribute('aria-current', 'page');
+  const pages = ['indicadores', 'envio', 'controladores'];
+  const hash = location.hash.slice(1);
+  const page = pages.includes(hash) ? hash : 'indicadores';
+  const admin = page === 'envio';
+  for (const name of pages) {
+    byId(name).hidden = name !== page;
+    if (name === page) byId('tab-' + name).setAttribute('aria-current', 'page');
+    else byId('tab-' + name).removeAttribute('aria-current');
+  }
+
+  showControllers();
+  if (page === 'controladores') {
+    notice('controladores-status');
+    try {
+      await loadControllers();
+    } catch (error) {
+      notice('controladores-status', error.message, true);
+    }
+    return;
+  }
 
   if (!admin) {
     resetPasswordVisibility();

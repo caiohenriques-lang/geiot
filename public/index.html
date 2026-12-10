@@ -53,6 +53,13 @@
           </svg>
           <span class="nav-label">APP DRO</span>
         </a>
+        <a href="#controladores" id="tab-controladores" class="nav-tab">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M20 10c0 5-8 10-8 10s-8-5-8-10a8 8 0 1 1 16 0Z"></path>
+            <circle cx="12" cy="10" r="2.5"></circle>
+          </svg>
+          <span class="nav-label">Controladores</span>
+        </a>
       </nav>
     </div>
   </div>
@@ -281,6 +288,20 @@
           <span>Última importação: <strong id="updated">—</strong></span>
         </p>
       </section>
+    </section>
+
+    <section id="controladores" hidden>
+      <div class="section-head"><h2>Controladores</h2></div>
+      <form id="controladores-login" class="card controladores-login" hidden>
+        <label for="controladores-senha">Senha de acesso</label>
+        <input id="controladores-senha" type="password" name="senha" autocomplete="current-password" required>
+        <button type="submit">Entrar</button>
+      </form>
+      <p id="controladores-status" class="status-msg" role="status"></p>
+      <div id="controladores-mapa" class="card controladores-mapa" hidden>
+        <iframe id="controladores-iframe" title="Mapa dos controladores" referrerpolicy="no-referrer"></iframe>
+        <button id="controladores-sair" class="secondary" type="button">Sair</button>
+      </div>
     </section>
 
     <section id="envio" hidden>

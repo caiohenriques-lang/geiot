@@ -52,3 +52,10 @@ Compatibilidade com a chave secreta do Supabase e diagnóstico da conexão na Ve
 Painel inicial e gestão de importações. O layout usa o cabeçalho institucional, timbre BHTRANS, navegação e crédito autoral do GEAPI FE como referência. Os filtros específicos serão inseridos após a definição dos indicadores.
 
 SheetJS Community Edition 0.20.3 (Apache-2.0), distribuído em `public/vendor`.
+
+### Controladores
+
+Configure `GEIOT_CONTROLADORES_PASSWORD` e `GEIOT_CONTROLADORES_MAP_ID` nas variáveis
+do projeto Vercel, e publique novamente. Use como ID o valor de `mid` do Google My Maps.
+A sessão de Controladores é separada da sessão de gestão. O mapa conserva as
+permissões de compartilhamento configuradas no Google My Maps.

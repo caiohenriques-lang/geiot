@@ -2397,3 +2397,26 @@ button.small-btn {
 @media print {
   body.printing-report > #print-report.print-bulletin { page: geiot-bulletin; }
 }
+
+.controladores-login {
+  display: grid;
+  justify-items: start;
+  gap: .75rem;
+  max-width: 25rem;
+}
+
+.controladores-login input { width: 100%; }
+
+.controladores-mapa iframe {
+  display: block;
+  width: 100%;
+  height: clamp(24rem, 70vh, 55rem);
+  margin-bottom: .75rem;
+  border: 0;
+  border-radius: .55rem;
+}
+
+@media (max-width: 480px) {
+  .nav-tab { min-width: 0; padding-inline: .15rem; }
+  .nav-label { white-space: normal; overflow-wrap: anywhere; }
+}

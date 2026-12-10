@@ -10,6 +10,7 @@ const packageVersion = (() => {
 })();
 
 const cookieName = 'geiot_gestao';
+const controllersCookie = 'geiot_controladores';
 const sessionLength = 4 * 60 * 60;
 const allowedActions = new Set(['iniciar', 'lote', 'previa', 'confirmar', 'historico']);
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
@@ -175,21 +176,23 @@ function equal(a, b) {
   return timingSafeEqual(hash(a), hash(b));
 }
 
-function signature(payload) {
+function signature(payload, name) {
+  // Preserve existing management sessions while keeping controller sessions separate.
+  if (name !== cookieName) payload = name + ':' + payload;
   return createHmac('sha256', sessionSecret()).update(payload).digest('hex');
 }
 
-function signedIn(req) {
-  const cookie = (req.headers.cookie || '').split(/;\s*/).find((entry) => entry.startsWith(cookieName + '='));
-  const [expires, nonce, mac] = (cookie?.slice(cookieName.length + 1) || '').split('.');
+function signedIn(req, name = cookieName) {
+  const cookie = (req.headers.cookie || '').split(/;\s*/).find((entry) => entry.startsWith(name + '='));
+  const [expires, nonce, mac] = (cookie?.slice(name.length + 1) || '').split('.');
   return /^\d+$/.test(expires) && Number(expires) > Date.now() &&
-    Boolean(nonce && mac && equal(mac, signature(expires + '.' + nonce)));
+    Boolean(nonce && mac && equal(mac, signature(expires + '.' + nonce, name)));
 }
 
-function setSession(req, res, enabled) {
+function setSession(req, res, enabled, name = cookieName) {
   const expires = Date.now() + sessionLength * 1000;
   const payload = expires + '.' + randomBytes(16).toString('hex');
-  const value = enabled ? payload + '.' + signature(payload) : '';
+  const value = enabled ? payload + '.' + signature(payload, name) : '';
   const maxAge = enabled ? sessionLength : 0;
   let cookieAttrs;
   if (isVercelRuntime()) {
@@ -200,7 +203,7 @@ function setSession(req, res, enabled) {
       ? '; Path=/; HttpOnly; SameSite=None; Secure; Max-Age='
       : '; Path=/; HttpOnly; SameSite=Strict; Max-Age=';
   }
-  res.setHeader('Set-Cookie', cookieName + '=' + value + cookieAttrs + maxAge);
+  res.setHeader('Set-Cookie', name + '=' + value + cookieAttrs + maxAge);
 }
 
 // Fallback em memória restrito ao desenvolvimento e aos testes locais (nunca usado na Vercel).
@@ -845,6 +848,14 @@ export default async function handler(req, res) {
     }
 
     if (req.method === 'GET') {
+      if (req.query.mapaControladores === '1') {
+        if (!signedIn(req, controllersCookie)) return res.json({ autorizado: false });
+        const mid = process.env.GEIOT_CONTROLADORES_MAP_ID;
+        if (!mid || !/^[a-zA-Z0-9_-]+$/.test(mid)) {
+          return res.status(503).json({ erro: 'Mapa de Controladores ainda não configurado.' });
+        }
+        return res.json({ autorizado: true, mapa: 'https://www.google.com/maps/d/embed?mid=' + mid });
+      }
       if (req.query.sessao === '1') {
         return res.json({ autorizado: signedIn(req), versao: packageVersion });
       }
@@ -896,23 +907,28 @@ export default async function handler(req, res) {
       return res.status(403).json({ erro: 'Origem ou formato inválido.' });
     }
     const data = req.body ?? {};
-    if (data.acao === 'login') {
-      if (!process.env.GEIOT_PASSWORD) {
-        return res.status(503).json({ erro: 'A senha de gestão (GEIOT_PASSWORD) precisa ser configurada no ambiente.' });
+    if (data.acao === 'login' || data.acao === 'loginControladores') {
+      const controllers = data.acao === 'loginControladores';
+      const password = controllers ? process.env.GEIOT_CONTROLADORES_PASSWORD : process.env.GEIOT_PASSWORD;
+      if (!password) {
+        return res.status(503).json({
+          erro: controllers ? 'A senha de Controladores ainda não foi configurada.'
+            : 'A senha de gestão (GEIOT_PASSWORD) precisa ser configurada no ambiente.'
+        });
       }
       const forwarded = String(req.headers['x-vercel-forwarded-for'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'local');
-      const origem = createHmac('sha256', sessionSecret()).update(forwarded).digest('hex');
+      const origem = createHmac('sha256', sessionSecret()).update(controllers ? 'controladores:' + forwarded : forwarded).digest('hex');
       if (!(await database('login', { origem }))) {
         return res.status(429).json({ erro: 'Limite de tentativas atingido. Tente novamente em 15 minutos.' });
       }
-      if (typeof data.senha !== 'string' || !equal(data.senha, process.env.GEIOT_PASSWORD)) {
+      if (typeof data.senha !== 'string' || !equal(data.senha, password)) {
         return res.status(401).json({ erro: 'Senha incorreta.' });
       }
-      setSession(req, res, true);
+      setSession(req, res, true, controllers ? controllersCookie : cookieName);
       return res.json({ autorizado: true });
     }
-    if (data.acao === 'sair') {
-      setSession(req, res, false);
+    if (data.acao === 'sair' || data.acao === 'sairControladores') {
+      setSession(req, res, false, data.acao === 'sair' ? cookieName : controllersCookie);
       return res.json({ autorizado: false });
     }
     if (!signedIn(req)) return res.status(401).json({ erro: 'Entre na área de gestão.' });
